@@ -14,6 +14,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { isValidPhoneNumber, toNormalizedPhoneNumber } from "@/lib/phone";
 import { toast } from "sonner";
 import { fetchPublicResources, PublicResource } from "@/lib/publicResources";
+import { getProductDetailPath } from "@/utils/productVariants";
 
 type OfferProductEntry = {
   productId: string;
@@ -106,18 +107,6 @@ export default function OfferDetail() {
       })
       .filter(Boolean) as { product: any; offerPrice: number; text: string }[];
   }, [offer, products]);
-
-  const getProductDetailPath = (product: any) => {
-    const category = String(product?.category || "")
-      .toUpperCase()
-      .replace(/[\s-]+/g, "_");
-
-    if (category === "USED_PHONE" || category === "USED_PHONES") {
-      return `/used-phones/${product.id}`;
-    }
-
-    return `/product/${category === "MOBILE" ? "new" : "accessory"}/${product.id}`;
-  };
 
   const getOfferDetailNote = (product: any, offerPrice: number, text = "") => {
     const parts = [
@@ -219,10 +208,10 @@ export default function OfferDetail() {
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="hover:text-primary transition-colors"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border bg-white text-foreground shadow-sm transition-colors hover:border-primary hover:text-primary"
               aria-label="Back"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-5 h-5" />
             </button>
             <Link to="/" className="hover:text-primary transition-colors">
               Home

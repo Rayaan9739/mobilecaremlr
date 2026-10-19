@@ -8,6 +8,7 @@ import { useCart } from "@/contexts/CartContext";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "@/lib/api";
 import { resolveProductImage, getProductFallbackImage } from "@/utils/productImage";
+import { getProductDetailPath } from "@/utils/productVariants";
 
 interface Product {
   id: string;
@@ -165,7 +166,7 @@ export default function BestSellers() {
 
                 <button
                   type="button"
-                  onClick={() => navigate(`/product/new/${product.id}`)}
+                  onClick={() => navigate(getProductDetailPath(product))}
                   className="w-full h-full flex flex-col bg-white rounded-lg sm:rounded-2xl border border-border hover:border-primary hover:shadow-elevated transition-all duration-300 overflow-hidden group text-left cursor-pointer"
                 >
                   {/* Image */}

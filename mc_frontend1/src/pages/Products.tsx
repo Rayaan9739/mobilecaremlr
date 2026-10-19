@@ -28,7 +28,7 @@ import {
 import { ProductListHeader } from "@/components/ProductListHeader";
 import { FilterPanel } from "@/components/filtering/FilterPanel";
 import { extractFilterOptions, filterProducts } from "@/utils/filterUtils";
-import { groupProductsByName } from "@/utils/productVariants";
+import { getProductGroupDetailPath, groupProductsByName } from "@/utils/productVariants";
 import { resolveProductImage, getProductFallbackImage } from "@/utils/productImage";
 
 interface ProductsApiResponse {
@@ -389,10 +389,10 @@ export default function Products() {
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="hover:text-primary transition-colors"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border bg-white text-foreground shadow-sm transition-colors hover:border-primary hover:text-primary"
               aria-label="Back"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-5 h-5" />
             </button>
             <Link to="/" className="hover:text-primary transition-colors">
               Home
@@ -466,11 +466,7 @@ export default function Products() {
                 >
                   <button
                     type="button"
-                    onClick={() =>
-                      navigate(
-                        `/product/${normalizeCategoryValue(product.category) === "mobile" ? "new" : "accessory"}/${product.groupId}`,
-                      )
-                    }
+                    onClick={() => navigate(getProductGroupDetailPath(product))}
                     className="w-full h-full flex flex-col bg-white rounded-lg sm:rounded-2xl border border-gray-200 hover:border-primary hover:shadow-lg transition-all duration-300 overflow-hidden group text-left cursor-pointer"
                   >
                     {/* Image Area */}

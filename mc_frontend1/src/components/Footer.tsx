@@ -6,6 +6,7 @@ import { useRepairBooking } from "@/contexts/RepairBookingContext";
 import { REPAIR_ISSUES } from "@/constants/repairIssues";
 import { COMPANY_LOGO_SRC } from "@/utils/companyLogo";
 import { Link } from "react-router-dom";
+import { STORE_ADDRESS, STORE_MAPS_EMBED_URL, STORE_MAPS_SEARCH_URL } from "@/constants/storeLocation";
 
 const quickLinks = [
   { name: "Home", href: "/" },
@@ -45,6 +46,7 @@ export function Footer() {
                 <a
                   key={index}
                   href="#"
+                  onClick={(e) => e.preventDefault()}
                   className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center hover:bg-primary transition-colors"
                 >
                   <Icon className="w-4 h-4" />
@@ -111,12 +113,12 @@ export function Footer() {
               <li className="flex items-start gap-3">
                 <MapPin className="w-5 h-5 text-primary mt-0.5 shrink-0" />
                 <a
-                  href="https://www.google.com/maps/search/?api=1&query=Prakash+Beedi+Building,+K.S.+Rao+Road,+Near+Passport+Office,+Kodialbail,+Mangaluru,+Karnataka+575003"
+                  href={STORE_MAPS_SEARCH_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-white/60 hover:text-primary transition-colors text-sm leading-relaxed"
                 >
-                  Prakash Beedi Building, K.S. Rao Road, Near Passport Office, Kodialbail, Mangaluru 575003
+                  {STORE_ADDRESS}
                 </a>
               </li>
               <li className="flex items-center gap-3">
@@ -136,7 +138,7 @@ export function Footer() {
             {/* Map */}
             <div className="mt-4 rounded-xl overflow-hidden h-36 w-full border border-white/10">
               <iframe
-                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3888.574682367857!2d74.84057531482173!3d12.869797990876!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3ba35a4d0d3e7a49%3A0x793c2e9c8d1d3e6a!2sPrakash%20Beedi%20Building%2C%20K.S.%20Rao%20Rd%2C%20Kodialbail%2C%20Mangalore%2C%20Karnataka%20575003!5e0!3m2!1sen!2sin!4v1645000000000!5m2!1sen!2sin"
+                src={STORE_MAPS_EMBED_URL}
                 width="100%" height="100%"
                 style={{ border: 0 }}
                 allowFullScreen
@@ -169,12 +171,11 @@ export function Footer() {
           </div>
         </div>
 
-        {/* Copyright */}
         <div className="border-t border-white/10 pt-5 flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="text-white/50 text-sm">Copyright 2026 © MobileCare. All rights reserved.</p>
           <div className="flex items-center gap-4 text-white/50 text-xs">
-            <a href="/privacy" className="hover:text-primary transition-colors">Privacy Policy</a>
-            <a href="/terms" className="hover:text-primary transition-colors">Terms of Service</a>
+            <Link to="/privacy" className="hover:text-primary transition-colors">Privacy Policy</Link>
+            <Link to="/terms" className="hover:text-primary transition-colors">Terms of Service</Link>
           </div>
         </div>
       </div>

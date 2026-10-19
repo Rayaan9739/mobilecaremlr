@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Plus, Trash2, Upload, X, DragVertical } from "lucide-react";
+import { Plus, Trash2, Upload, X, GripVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -358,6 +358,41 @@ export function AdminProductForm({
     }));
   };
 
+  const handleImageDrop = (
+    storageId: string,
+    colorId: string,
+    targetIndex: number,
+  ) => {
+    if (
+      !draggedImage ||
+      draggedImage.storageId !== storageId ||
+      draggedImage.colorId !== colorId ||
+      draggedImage.index === targetIndex
+    ) {
+      setDraggedImage(null);
+      return;
+    }
+
+    setFormData((prev) => ({
+      ...prev,
+      storageVariants: prev.storageVariants.map((storage) =>
+        storage.id === storageId
+          ? {
+              ...storage,
+              colorVariants: storage.colorVariants.map((color) => {
+                if (color.id !== colorId) return color;
+                const images = [...color.images];
+                const [image] = images.splice(draggedImage.index, 1);
+                images.splice(targetIndex, 0, image);
+                return { ...color, images };
+              }),
+            }
+          : storage
+      ),
+    }));
+    setDraggedImage(null);
+  };
+
   const handleSave = async () => {
     try {
       setLoading(true);
@@ -674,7 +709,7 @@ export function AdminProductForm({
                         {/* Images */}
                         <div>
                           <label className="text-xs font-medium block mb-2">
-                            Product Images
+                            Product Images <span className="font-normal text-muted-foreground">— drag to reorder</span>
                           </label>
                           <div className="border border-dashed border-border rounded p-4">
                             <label className="cursor-pointer">
@@ -700,7 +735,32 @@ export function AdminProductForm({
                           {color.images.length > 0 && (
                             <div className="grid grid-cols-4 gap-2 mt-3">
                               {color.images.map((img, imgIdx) => (
-                                <div key={imgIdx} className="relative group">
+                                <div
+                                  key={`${img}-${imgIdx}`}
+                                  draggable
+                                  onDragStart={() =>
+                                    setDraggedImage({
+                                      storageId: storage.id,
+                                      colorId: color.id,
+                                      index: imgIdx,
+                                    })
+                                  }
+                                  onDragOver={(event) => {
+                                    if (
+                                      draggedImage?.storageId === storage.id &&
+                                      draggedImage.colorId === color.id
+                                    ) {
+                                      event.preventDefault();
+                                    }
+                                  }}
+                                  onDrop={(event) => {
+                                    event.preventDefault();
+                                    handleImageDrop(storage.id, color.id, imgIdx);
+                                  }}
+                                  onDragEnd={() => setDraggedImage(null)}
+                                  className="relative group cursor-grab active:cursor-grabbing"
+                                >
+                                  <GripVertical className="absolute left-1 top-1 z-10 h-4 w-4 rounded bg-white/90 text-foreground" aria-hidden="true" />
                                   <img
                                     src={img}
                                     alt="Product"

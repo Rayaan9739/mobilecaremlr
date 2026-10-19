@@ -34,6 +34,7 @@ import CategoryPage from "./pages/CategoryPage";
 import BrandPage from "./pages/BrandPage";
 import Products from "./pages/Products";
 import BestSellers from "./pages/BestSellers";
+import DemoPhones from "./pages/DemoPhones";
 import AccountLayout from "./pages/AccountLayout";
 import AccountOrders from "./pages/account/Orders";
 import AccountProfile from "./pages/account/Profile";
@@ -41,6 +42,9 @@ import AccountAddresses from "./pages/account/Addresses";
 import AccountSupport from "./pages/account/Support";
 import FAQ from "./pages/FAQ";
 import NotFound from "./pages/NotFound";
+
+import Privacy from "./pages/Privacy";
+import Terms from "./pages/Terms";
 
 const queryClient = new QueryClient();
 
@@ -74,6 +78,7 @@ function AppContent() {
         <Route path="/products" element={<Products />} />
         <Route path="/used-phones" element={<Products />} />
         <Route path="/used-phones/:id" element={<ProductDetailNew />} />
+        <Route path="/demo-phones" element={<DemoPhones />} />
         <Route path="/all-products" element={<Products />} />
         <Route path="/best-sellers" element={<BestSellers />} />
         <Route path="/account" element={<AccountLayout />}>
@@ -111,6 +116,8 @@ function AppContent() {
         <Route path="/contact" element={<Contact />} />
         <Route path="/faq" element={<FAQ />} />
         <Route path="/auth" element={<Auth />} />
+        <Route path="/privacy" element={<Privacy />} />
+        <Route path="/terms" element={<Terms />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </>

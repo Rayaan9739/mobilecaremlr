@@ -26,6 +26,7 @@ import { useRepairBooking } from "@/contexts/RepairBookingContext";
 import { useProducts, Product } from "@/contexts/ProductContext";
 import { COMPANY_LOGO_SRC } from "@/utils/companyLogo";
 import { resolveProductImage, getProductFallbackImage } from "@/utils/productImage";
+import { getProductDetailPath } from "@/utils/productVariants";
 
 const navItems = [
   { name: "Home", href: "/" },
@@ -135,8 +136,7 @@ export function Header() {
   };
 
   const handleResultClick = (product: Product) => {
-    const type = String(product.category || "").toUpperCase() === "MOBILE" ? "new" : "accessory";
-    navigate(`/product/${type}/${product.id}`);
+    navigate(getProductDetailPath(product));
     setSearchQuery("");
     setShowDropdown(false);
   };

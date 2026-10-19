@@ -36,6 +36,7 @@ import { useLocation } from "react-router-dom";
 import { useRepairBooking } from "@/contexts/RepairBookingContext";
 import { useProducts } from "@/contexts/ProductContext";
 import {
+  getProductGroupDetailPath,
   groupProductsByName,
   getFamilyColors,
   type ProductVariant,
@@ -780,10 +781,10 @@ export default function ProductDetail() {
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="hover:text-primary transition-colors"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border bg-white text-foreground shadow-sm transition-colors hover:border-primary hover:text-primary"
               aria-label="Back"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-5 h-5" />
             </button>
             <Link to="/" className="hover:text-primary transition-colors">
               Home
@@ -1200,9 +1201,7 @@ export default function ProductDetail() {
                     key={item.groupId}
                     type="button"
                     onClick={() => {
-                      navigate(
-                        `/product/${String(item.category).toLowerCase() === "mobile" ? "new" : "accessory"}/${item.groupId}`,
-                      );
+                      navigate(getProductGroupDetailPath(item));
                     }}
                     className="cursor-pointer text-left border border-border rounded-2xl p-3 hover:border-blue-400 transition-colors bg-white min-w-[220px] md:min-w-[240px] shrink-0"
                   >
@@ -1234,9 +1233,7 @@ export default function ProductDetail() {
                     key={item.groupId}
                     type="button"
                     onClick={() => {
-                      navigate(
-                        `/product/${String(item.category).toLowerCase() === "mobile" ? "new" : "accessory"}/${item.groupId}`,
-                      );
+                      navigate(getProductGroupDetailPath(item));
                     }}
                     className="text-left border border-border rounded-2xl p-3 hover:border-blue-400 transition-colors bg-white min-w-[220px] md:min-w-[240px] shrink-0"
                   >

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import api from "@/lib/api";
 import { resolveProductImage, getProductFallbackImage } from "@/utils/productImage";
+import { getProductDetailPath } from "@/utils/productVariants";
 
 interface Product {
   id: string;
@@ -45,9 +46,6 @@ export function WeeklyTrendingProducts() {
     };
     fetchTrendingProducts();
   }, []);
-
-  const getProductType = (product: Product) =>
-    String(product.category || "").toLowerCase() === "mobile" ? "new" : "accessory";
 
   if (loading) {
     return (
@@ -114,7 +112,7 @@ export function WeeklyTrendingProducts() {
             >
               <button
                 type="button"
-                onClick={() => navigate(`/product/${getProductType(product)}/${product.id}`)}
+                onClick={() => navigate(getProductDetailPath(product))}
                 className="w-full h-full flex flex-col bg-white rounded-lg sm:rounded-2xl border border-gray-200 hover:border-primary hover:shadow-lg transition-all duration-300 overflow-hidden group text-left"
               >
                 {/* Image Area */}

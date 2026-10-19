@@ -4,6 +4,7 @@ import { useProducts } from "@/contexts/ProductContext";
 import { Star, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
+import { getProductDetailPath } from "@/utils/productVariants";
 
 export const UsedPhones = () => {
   const { products, incrementSales } = useProducts();
@@ -20,17 +21,18 @@ export const UsedPhones = () => {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  // Filter only used phones by category with normalization
+  // Filter demo phones by category name containing DEMO
   const sortedUsedPhones = [...products]
     .filter((product) => {
       const category = product.category?.toUpperCase().replace(/[\s-]+/g, '_');
-      return category === "USED_PHONE" || category === "USED_PHONES";
+      return category && category.includes("DEMO");
     })
     .sort((a, b) => (b.totalSales || 0) - (a.totalSales || 0));
 
   // Show 3 products on mobile, 5 on desktop
   const visibleCount = isMobile ? 3 : 5;
   const usedPhones = sortedUsedPhones.slice(0, visibleCount);
+  const totalFitCount = usedPhones.length;
 
   return (
     <section ref={ref} className="py-20 bg-secondary/30" id="used-phones">
@@ -42,7 +44,7 @@ export const UsedPhones = () => {
             transition={{ duration: 0.6 }}
             className="text-2xl md:text-4xl font-bold mb-4 bg-clip-text text-transparent bg-gradient-to-r from-primary to-purple-600"
           >
-            Premium Used Phones
+            Demo Phones
           </motion.h2>
           <motion.p
             initial={{ opacity: 0, y: 20 }}
@@ -50,24 +52,24 @@ export const UsedPhones = () => {
             transition={{ duration: 0.6, delay: 0.2 }}
             className="text-lg text-muted-foreground max-w-2xl mx-auto"
           >
-            Certified pre-owned devices with warranty. Quality checked and
-            approved.
+            Explore our curated selection of high-quality demo phones. Quality checked and approved.
           </motion.p>
         </div>
 
-        <div className="flex justify-end mb-4">
-          {sortedUsedPhones.length > visibleCount && (
-            <Button
-              type="button"
-              onClick={() => {
-                console.log('👆 See All Used Phones clicked');
-                navigate("/products?category=used_phone");
-              }}
-              className="text-primary hover:text-primary/80"
-            >
-              See All <ChevronRight className="w-4 h-4 ml-1" />
-            </Button>
-          )}
+        <div className="flex justify-between items-end mb-4">
+          <div className="text-sm text-muted-foreground font-medium">
+            Showing {totalFitCount} product{totalFitCount !== 1 ? 's' : ''}
+          </div>
+          <Button
+            type="button"
+            onClick={() => {
+              console.log('👆 See All Demo Phones clicked');
+              navigate("/demo-phones");
+            }}
+            className="text-primary hover:text-primary/80"
+          >
+            See All <ChevronRight className="w-4 h-4 ml-1" />
+          </Button>
         </div>
 
         <div
@@ -92,7 +94,7 @@ export const UsedPhones = () => {
               >
                 <button
                   type="button"
-                  onClick={() => navigate(`/used-phones/${product.id}`)}
+                  onClick={() => navigate(getProductDetailPath(product))}
                   className="bg-card rounded-2xl overflow-hidden shadow-sm hover:shadow-elevated transition-all p-2 sm:p-3 cursor-pointer border border-border/50 flex flex-col w-full h-full"
                 >
                   <div className="w-full aspect-square rounded-xl overflow-hidden relative bg-secondary/30">
@@ -164,25 +166,23 @@ export const UsedPhones = () => {
             ))
           ) : (
             <div className="text-muted-foreground italic">
-              No used phones available right now
+              No demo phones available right now
             </div>
           )}
         </div>
 
-        {sortedUsedPhones.length > visibleCount && (
-          <div className="mt-8 text-center">
-            <Button
-              type="button"
-              onClick={() => {
-                console.log('👆 See All Used Phones (bottom) clicked');
-                navigate("/products?category=used_phone");
-              }}
-              className="btn-gradient text-primary-foreground rounded-full px-8 py-2 text-sm"
-            >
-              See All
-            </Button>
-          </div>
-        )}
+        <div className="mt-8 text-center">
+          <Button
+            type="button"
+            onClick={() => {
+              console.log('👆 See All Demo Phones (bottom) clicked');
+              navigate("/demo-phones");
+            }}
+            className="btn-gradient text-primary-foreground rounded-full px-8 py-2 text-sm"
+          >
+            See All Demo Phones
+          </Button>
+        </div>
       </div>
     </section>
   );

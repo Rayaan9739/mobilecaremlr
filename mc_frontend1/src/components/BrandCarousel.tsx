@@ -37,7 +37,7 @@ export function BrandCarousel() {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-8 gap-3">
+      <div className="flex overflow-x-auto sm:grid snap-x snap-mandatory sm:snap-none pb-4 sm:pb-0 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-8 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
         {shownBrands.map((brand, index) => (
           <motion.button
             key={brand.id}
@@ -48,7 +48,7 @@ export function BrandCarousel() {
             type="button"
             onClick={() => brand.enabled && brand.slug && navigate(`/brand/${brand.slug}`)}
             disabled={!brand.enabled}
-            className={`bg-white rounded-2xl border transition-all duration-300 flex flex-col items-center p-3 ${
+            className={`min-w-[120px] shrink-0 snap-start sm:min-w-0 sm:shrink sm:snap-none bg-white rounded-2xl border transition-all duration-300 flex flex-col items-center p-3 ${
               brand.enabled
                 ? "border-border hover:border-primary hover:shadow-elevated cursor-pointer group"
                 : "border-border/50 opacity-50 cursor-not-allowed"

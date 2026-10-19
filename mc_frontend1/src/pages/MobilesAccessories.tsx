@@ -22,12 +22,17 @@ import { Footer } from "@/components/Footer";
 import { MobilesHero } from "@/components/MobilesHero";
 import { useCart } from "@/contexts/CartContext";
 import { BrandCarousel } from "@/components/BrandCarousel";
+import { MobileBrandGrid } from "@/components/MobileBrandGrid";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import api from "@/lib/api";
 
 import { Product, useProducts } from "@/contexts/ProductContext";
-import { groupProductsByName, ProductGroup } from "@/utils/productVariants";
+import {
+  getProductGroupDetailPath,
+  groupProductsByName,
+  ProductGroup,
+} from "@/utils/productVariants";
 
 interface ProductsResponse {
   products: Product[];
@@ -347,7 +352,7 @@ export default function MobilesAccessories() {
               </h2>
               <div className="h-px bg-border flex-1 max-w-[100px] hidden md:block" />
             </motion.div>
-            <BrandCarousel />
+            <MobileBrandGrid />
           </section>
 
           {/* Trending Categories */}
@@ -490,7 +495,7 @@ export default function MobilesAccessories() {
                     phone={phone}
                     index={index}
                     type="new"
-                    onClick={() => navigate(`/product/new/${phone.groupId}`)}
+                    onClick={() => navigate(getProductGroupDetailPath(phone))}
                   />
                 ))}
               </div>
@@ -648,7 +653,7 @@ export default function MobilesAccessories() {
                     phone={phone}
                     index={index}
                     type="new"
-                    onClick={() => navigate(`/product/new/${phone.groupId}`)}
+                    onClick={() => navigate(getProductGroupDetailPath(phone))}
                   />
                 ))}
               </div>
@@ -688,7 +693,7 @@ export default function MobilesAccessories() {
                     phone={phone}
                     index={index}
                     type="new"
-                    onClick={() => navigate(`/product/new/${phone.groupId}`)}
+                    onClick={() => navigate(getProductGroupDetailPath(phone))}
                   />
                 ))}
               </div>

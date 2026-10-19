@@ -287,6 +287,28 @@ export const pickVariant = (
   return group.variants[0];
 };
 
+export const getProductDetailType = (category?: string | null) =>
+  normalizeValue(category).replace(/[\s-]+/g, "_") === "mobile"
+    ? "new"
+    : "accessory";
+
+export const getProductDetailPath = (product: Pick<Product, "id" | "category">) =>
+  `/product/${getProductDetailType(product.category)}/${product.id}`;
+
+export const getProductGroupDetailPath = (group: ProductGroup) => {
+  const representativeVariant =
+    group.variants.find((variant) => variant.price === group.minPrice) ||
+    group.variants[0];
+  const representativeProduct = representativeVariant?.product;
+  const id =
+    representativeProduct?.id ||
+    representativeVariant?.variantId ||
+    group.groupId;
+  const category = representativeProduct?.category || group.category;
+
+  return `/product/${getProductDetailType(category)}/${id}`;
+};
+
 export const getVariantsByFamilyAndColor = (
   products: Product[],
   familyId?: string,

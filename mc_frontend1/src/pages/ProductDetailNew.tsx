@@ -33,6 +33,7 @@ import api from "@/lib/api";
 import { useCart } from "@/contexts/CartContext";
 import { useProducts } from "@/contexts/ProductContext";
 import { toast } from "sonner";
+import { getProductDetailPath } from "@/utils/productVariants";
 
 type VariantColor = { id: string; name: string; hex: string; dotImage?: string; images: string[] };
 type VariantStorage = { id: string; storage: string; price: number; originalPrice?: number; discount?: number; stock: number };
@@ -612,55 +613,45 @@ export default function ProductDetailNew() {
 
   const frequentlyBought = useMemo(() => {
     if (!product) return [];
-    const accessoryKeywords = [
-      "charger",
-      "adapter",
-      "power adapter",
-      "cable",
-      "neckband",
-      "earbud",
-      "earbuds",
-      "headphone",
-      "headphones",
-      "case",
-      "cover",
-      "screen protector",
-      "tempered glass",
-      "power bank",
-      "back cover",
-      "case",
-    ];
+    
+    const backCoverKeywords = ["back cover", "back case", "silicone case", "protective case", "phone case", "tpu case", "hard case", "soft case", "cover"];
+    const adapterKeywords = ["adapter", "adaptor", "charger", "power adapter", "usb adapter", "type c adapter", "otg adapter", "fast charger", "power bank"];
+    const screenGuardKeywords = ["screen guard", "screen protector", "tempered glass", "glass protector", "privacy glass", "matte glass", "anti glare"];
 
-    const scored = products
-      .filter((item) => item.id !== product.id)
-      .map((item) => {
+    const productBrand = normalizeText(product.brand || "");
+    const productBaseName = normalizeText(getDisplayProductName(product.name) || product.name || "");
+
+    const isBackCover = (name: string) => backCoverKeywords.some((kw) => name.includes(kw));
+    const isAdapter = (name: string) => adapterKeywords.some((kw) => name.includes(kw));
+    const isScreenGuard = (name: string) => screenGuardKeywords.some((kw) => name.includes(kw));
+
+    return products
+      .filter((item) => {
+        if (item.id === product.id) return false;
         const name = normalizeText(item.name);
         const category = normalizeText(item.category);
-        const isAccessory =
-          category.includes("access") ||
-          accessoryKeywords.some((keyword) => name.includes(keyword) || category.includes(keyword));
+        const itemBrand = normalizeText(item.brand || "");
+
+        const isTargetAccessory = isBackCover(name) || isBackCover(category) || isAdapter(name) || isAdapter(category) || isScreenGuard(name) || isScreenGuard(category);
+        if (!isTargetAccessory) return false;
+
         const isPhone = category.includes("mobile") || category.includes("phone") || name.includes("iphone") || name.includes("galaxy");
-        const isCover = name.includes("cover") || name.includes("case") || name.includes("back cover") || name.includes("silicone case");
-        const isSameBrand = normalizeText(item.brand) === normalizeText(product.brand);
-        const isSameFamily = Boolean(product.familyId && item.familyId && item.familyId === product.familyId);
-        const isAdapterFlow =
-          /adapter|charger|power/i.test(String(product.name || "")) ||
-          /adapter|charger|power/i.test(String(product.category || ""));
-        const score =
-          (isAccessory ? 100 : 0) +
-          (isAdapterFlow && isPhone ? 40 : 0) +
-          (isAdapterFlow && isCover ? 35 : 0) +
-          (isSameBrand ? 25 : 0) +
-          (isSameFamily ? 15 : 0) +
-          Number(item.totalSales || 0) / 10;
+        if (isPhone) return false;
 
-        return { item, score };
+        const sameBrand = itemBrand === productBrand || itemBrand === "";
+        const modelWord = productBaseName.split(" ")[0];
+        const hasModelRef = modelWord.length > 2 && name.includes(modelWord);
+
+        return sameBrand || hasModelRef;
       })
-      .filter(({ score }) => score > 0)
-      .sort((a, b) => b.score - a.score || String(a.item.name).localeCompare(String(b.item.name)))
-      .map(({ item }) => item);
-
-    return scored.slice(0, 5);
+      .sort((a, b) => {
+        const aName = normalizeText(a.name);
+        const bName = normalizeText(b.name);
+        const score = (name: string) => isBackCover(name) ? 3 : isScreenGuard(name) ? 2 : isAdapter(name) ? 1 : 0;
+        const diff = score(bName) - score(aName);
+        return diff !== 0 ? diff : String(a.name).localeCompare(String(b.name));
+      })
+      .slice(0, 4);
   }, [products, product]);
 
   useEffect(() => {
@@ -995,7 +986,13 @@ export default function ProductDetailNew() {
                                 : "border border-border hover:border-primary"
                           }`}
                         >
-                          <img src={previewImage} alt={color.name} className="h-14 w-full rounded object-cover" />
+                          <div className="flex h-14 w-full items-center justify-center overflow-hidden rounded bg-secondary/30">
+                            <img
+                              src={previewImage}
+                              alt={color.name}
+                              className="h-full w-full object-contain p-1"
+                            />
+                          </div>
                           <div className="mt-2 text-sm font-semibold text-foreground">{color.name}</div>
                           <div className={`mt-1 text-xs font-medium ${isUnavailable ? "text-gray-500" : isOutOfStock ? "text-red-500" : "text-emerald-600"}`}>
                             {isUnavailable ? "Not Available" : isOutOfStock ? "Out of Stock" : "In Stock"}
@@ -1146,7 +1143,7 @@ export default function ProductDetailNew() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => navigate(`/product/new/${item.id}`)}
+                    onClick={() => navigate(getProductDetailPath(item))}
                     className="w-[180px] sm:w-72 shrink-0 rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
                     aria-label={`Open ${item.name}`}
                   >
@@ -1166,7 +1163,8 @@ export default function ProductDetailNew() {
               </div>
             </section>
           )}
-          <section className="space-y-4">
+          {frequentlyBought.length > 0 && (
+          <section className="mb-8 sm:mb-12">
             <h2 className="text-lg font-semibold text-slate-900">Frequently Bought Together</h2>
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_18px_60px_rgba(15,23,42,0.08)] sm:rounded-[28px]">
               <div className="divide-y divide-slate-200">
@@ -1178,14 +1176,12 @@ export default function ProductDetailNew() {
                     image: galleryImages[0] || product.image || fallbackImage,
                     selected: true,
                   },
-                  ...frequentlyBought.slice(0, 4).map((item) => ({
+                  ...frequentlyBought.map((item) => ({
                     id: String(item.id),
                     name: item.name,
                     price: Number(item.price || 0),
                     image: item.image || item.images?.[0] || fallbackImage,
                     selected: selectedBundleIds.includes(String(item.id)),
-                    brand: item.brand,
-                    category: item.category,
                   })),
                 ].map((item, index) => (
                   <div
@@ -1194,46 +1190,55 @@ export default function ProductDetailNew() {
                   >
                     <img src={item.image} alt={item.name} className="h-12 w-12 rounded-lg border border-slate-200 object-contain sm:h-16 sm:w-16 sm:rounded-xl" />
                     <div className="min-w-0">
-                      <div className="text-xs text-slate-500">{index === 0 ? product.brand : (item.brand || "")}</div>
-                      <div className="truncate text-sm font-medium text-slate-900">{item.name}</div>
-                      <div className="mt-1 text-sm font-semibold text-blue-600">{formatINR(item.price)}</div>
+                      <p className="line-clamp-2 text-xs font-medium leading-tight text-slate-800 sm:text-sm">{item.name}</p>
+                      <p className="mt-0.5 text-xs font-bold text-slate-900 sm:mt-1 sm:text-base">₹{(item.price || 0).toLocaleString("en-IN")}</p>
                     </div>
-                    <div className="flex justify-end">
-                      <input
-                        type="checkbox"
-                        checked={index === 0 ? true : selectedBundleIds.includes(item.id)}
-                        disabled={index === 0}
-                        onChange={(e) => {
-                          if (index === 0) return;
-                          setSelectedBundleIds((prev) =>
-                            e.target.checked ? [...prev, item.id] : prev.filter((id) => id !== item.id),
-                          );
-                        }}
-                        className="h-[18px] w-[18px] accent-blue-600 sm:h-5 sm:w-5"
-                        aria-label={`Select ${item.name}`}
-                      />
-                    </div>
+                    {index !== 0 && (
+                      <div className="flex justify-end">
+                        <div
+                          role="checkbox"
+                          aria-checked={item.selected}
+                          tabIndex={0}
+                          onClick={() => {
+                            setSelectedBundleIds((prev) =>
+                              prev.includes(item.id) ? prev.filter((id) => id !== item.id) : [...prev, item.id],
+                            );
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setSelectedBundleIds((prev) =>
+                                prev.includes(item.id) ? prev.filter((id) => id !== item.id) : [...prev, item.id],
+                              );
+                            }
+                          }}
+                          className={`flex h-5 w-5 cursor-pointer items-center justify-center rounded-[6px] border-2 transition-all sm:h-6 sm:w-6 sm:rounded-[8px] ${item.selected ? "border-primary bg-primary" : "border-slate-300 bg-slate-50"}`}
+                        >
+                          {item.selected && <Check className="h-3 w-3 text-white sm:h-4 sm:w-4" strokeWidth={3} />}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
-              <div className="flex flex-col gap-2.5 border-t border-slate-200 bg-slate-50 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-4">
-                <div className="text-sm text-slate-600">
-                  5 products
-                  <span className="ml-2 font-semibold text-slate-900">
-                    Total: {formatINR(currentPrice + selectedBundleTotal)}
-                  </span>
+              <div className="flex flex-col gap-3 bg-slate-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
+                <div>
+                  <p className="text-xs font-medium text-slate-500 sm:text-sm">Total price ({selectedBundleItems.length + 1} {selectedBundleItems.length + 1 === 1 ? "product" : "products"})</p>
+                  <p className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                    ₹{(currentPrice + selectedBundleTotal).toLocaleString("en-IN")}
+                  </p>
                 </div>
                 <Button
-                  type="button"
                   onClick={handleAddBundleToCart}
-                  className="rounded-full bg-blue-600 px-6 text-white hover:bg-blue-700"
-                  disabled={selectedBundleItems.length === 0}
+                  className="w-full gap-2 rounded-xl bg-slate-900 px-6 py-5 text-sm font-semibold text-white transition hover:bg-slate-800 sm:w-auto sm:rounded-2xl sm:text-base"
                 >
-                  Add Selected Items to Cart
+                  <ShoppingCart className="h-4 w-4 sm:h-5 sm:w-5" />
+                  Add to Cart
                 </Button>
               </div>
             </div>
           </section>
+          )}
 
           <section className="space-y-4">
             <h2 className="text-lg font-semibold text-slate-900">Products You Might Like</h2>
@@ -1242,7 +1247,7 @@ export default function ProductDetailNew() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => navigate(`/product/new/${item.id}`)}
+                  onClick={() => navigate(getProductDetailPath(item))}
                   className="w-[180px] sm:w-72 shrink-0 rounded-2xl border border-slate-200 bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
                   aria-label={`Open ${item.name}`}
                 >
@@ -1312,5 +1317,4 @@ export default function ProductDetailNew() {
     </div>
   );
 }
-
 

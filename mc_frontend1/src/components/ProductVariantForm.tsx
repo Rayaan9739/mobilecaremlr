@@ -18,6 +18,7 @@ import {
   Trash2,
   Upload,
   AlertCircle,
+  GripVertical,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -72,6 +73,10 @@ export function ProductVariantForm({
   const [rating, setRating] = useState("");
   const [images, setImages] = useState<string[]>(["", "", "", ""]);
   const [imageLoading, setImageLoading] = useState<Record<number, boolean>>({});
+  const [draggedImage, setDraggedImage] = useState<{
+    type: "base" | "color";
+    index: number;
+  } | null>(null);
 
   // Color Variants
   const [colorVariants, setColorVariants] = useState<ColorVariant[]>([]);
@@ -166,6 +171,35 @@ export function ProductVariantForm({
       setIsUploading(false);
       setImageLoading((prev) => ({ ...prev, [index]: false }));
     }
+  };
+
+  const reorderImages = (
+    type: "base" | "color",
+    fromIndex: number,
+    toIndex: number,
+  ) => {
+    if (fromIndex === toIndex) return;
+
+    if (type === "base") {
+      setImages((current) => {
+        const reordered = [...current];
+        const [image] = reordered.splice(fromIndex, 1);
+        reordered.splice(toIndex, 0, image);
+        return reordered;
+      });
+      return;
+    }
+
+    const reordered = [...currentColorImageSlots];
+    const [slot] = reordered.splice(fromIndex, 1);
+    reordered.splice(toIndex, 0, slot);
+    setCurrentColorImageSlots(reordered);
+    setCurrentColor((color) => ({
+      ...color,
+      images: reordered
+        .filter((item) => item.enabled && item.url)
+        .map((item) => item.url),
+    }));
   };
 
   const validateBaseProduct = () => {
@@ -568,14 +602,31 @@ export function ProductVariantForm({
             <Label>
               Q10. Images (max 4) <span className="text-red-500">*</span>
             </Label>
+            <p className="mt-1 text-xs text-muted-foreground">Drag uploaded images to change their display order.</p>
             <div className="grid grid-cols-2 gap-4 mt-2">
               {images.map((img, idx) => (
                 <div
                   key={idx}
-                  className="border-2 border-dashed rounded-lg p-4 text-center"
+                  draggable={Boolean(img)}
+                  onDragStart={() => setDraggedImage({ type: "base", index: idx })}
+                  onDragOver={(event) => {
+                    if (draggedImage?.type === "base") event.preventDefault();
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    if (draggedImage?.type === "base") {
+                      reorderImages("base", draggedImage.index, idx);
+                    }
+                    setDraggedImage(null);
+                  }}
+                  onDragEnd={() => setDraggedImage(null)}
+                  className={`border-2 border-dashed rounded-lg p-4 text-center ${
+                    img ? "cursor-grab active:cursor-grabbing" : ""
+                  }`}
                 >
                   {img ? (
                     <div className="space-y-2">
+                      <GripVertical className="mx-auto h-4 w-4 text-muted-foreground" aria-hidden="true" />
                       <img
                         src={img}
                         alt={`Product ${idx + 1}`}
@@ -894,14 +945,31 @@ export function ProductVariantForm({
                 {/* Color Images */}
                 <div>
                   <Label>Color Images (max 4)</Label>
+                  <p className="mt-1 text-xs text-muted-foreground">Drag uploaded images to change their display order.</p>
                   <div className="grid grid-cols-2 gap-4 mt-2">
                     {currentColorImageSlots.map((slot, idx) => (
                       <div
                         key={idx}
-                        className="border-2 border-dashed rounded-lg p-4 text-center"
+                        draggable={Boolean(slot.url && slot.enabled)}
+                        onDragStart={() => setDraggedImage({ type: "color", index: idx })}
+                        onDragOver={(event) => {
+                          if (draggedImage?.type === "color") event.preventDefault();
+                        }}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          if (draggedImage?.type === "color") {
+                            reorderImages("color", draggedImage.index, idx);
+                          }
+                          setDraggedImage(null);
+                        }}
+                        onDragEnd={() => setDraggedImage(null)}
+                        className={`border-2 border-dashed rounded-lg p-4 text-center ${
+                          slot.url && slot.enabled ? "cursor-grab active:cursor-grabbing" : ""
+                        }`}
                       >
                         {slot.url ? (
                           <div className="space-y-2">
+                            <GripVertical className="mx-auto h-4 w-4 text-muted-foreground" aria-hidden="true" />
                             <img
                               src={slot.url}
                               alt={`Color variant ${idx + 1}`}

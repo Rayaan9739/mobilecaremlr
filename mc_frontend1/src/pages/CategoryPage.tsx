@@ -1,33 +1,24 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import { useParams, useLocation, useNavigate } from "react-router-dom";
-import { useProducts, Product } from "@/contexts/ProductContext";
+import { useParams, useNavigate } from "react-router-dom";
+import { useProducts } from "@/contexts/ProductContext";
 import { motion } from "framer-motion";
-import {
-  Search,
-  Heart,
-  ShoppingCart,
-  Filter,
-  ArrowLeft,
-  Star,
-} from "lucide-react";
+import { ArrowLeft, Star } from "lucide-react";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
-import { useCart } from "@/contexts/CartContext";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { FilterPanel } from "@/components/filtering/FilterPanel";
 import { extractFilterOptions, filterProducts } from "@/utils/filterUtils";
 import { ProductListHeader } from "@/components/ProductListHeader";
 import { resolveProductImage, getProductFallbackImage } from "@/utils/productImage";
+import {
+  getProductGroupDetailPath,
+  groupProductsByName,
+} from "@/utils/productVariants";
 
 
 export default function CategoryPage() {
   const { categoryName } = useParams();
-  const location = useLocation();
   const navigate = useNavigate();
-  const { addToCart } = useCart();
   const {
     products,
     categories,
@@ -162,8 +153,10 @@ export default function CategoryPage() {
     return result;
   }, [activeContext, filters, products, searchQuery]);
 
-  // Show all generated variant products (do not group by family)
-  const flatProducts = useMemo(() => filteredProducts, [filteredProducts]);
+  const groupedProducts = useMemo(
+    () => groupProductsByName(filteredProducts),
+    [filteredProducts],
+  );
 
   const filterOptions = useMemo(() => {
     const enforcedCategoryValue =
@@ -180,15 +173,6 @@ export default function CategoryPage() {
     return extractFilterOptions(categoryBaseProducts);
   }, [activeContext, products]);
 
-  const handleAddToCart = (product: Product) => {
-    addToCart({
-      id: product.id,
-      name: product.name,
-      price: product.price,
-      image: product.image,
-    });
-  };
-
   return (
     <div className="min-h-screen bg-secondary">
       <Header />
@@ -204,10 +188,10 @@ export default function CategoryPage() {
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="hover:text-primary transition-colors"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border bg-white text-foreground shadow-sm transition-colors hover:border-primary hover:text-primary"
               aria-label="Back"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-5 h-5" />
             </button>
           </motion.div>
 
@@ -221,7 +205,7 @@ export default function CategoryPage() {
               {hasManualFilters ? "All Products" : activeContext.label}
             </h1>
             <p className="text-sm md:text-base text-muted-foreground">
-              {flatProducts.length} products available
+              {groupedProducts.length} products available
             </p>
           </motion.div>
 
@@ -235,9 +219,9 @@ export default function CategoryPage() {
 
           <div className="-mx-4 px-4 sm:mx-0 sm:px-0">
             <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-1.5 sm:gap-4">
-            {flatProducts.map((product, index) => (
+            {groupedProducts.map((product, index) => (
               <motion.div
-                key={product.id}
+                key={product.groupId}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.05 }}
@@ -245,11 +229,7 @@ export default function CategoryPage() {
               >
                 <button
                   type="button"
-                  onClick={() =>
-                    navigate(
-                      `/product/${normalizeCategoryValue(product.category) === "mobile" ? "new" : "accessory"}/${product.id}`,
-                    )
-                  }
+                  onClick={() => navigate(getProductGroupDetailPath(product))}
                   className="w-full h-full flex flex-col bg-white rounded-lg sm:rounded-2xl border border-border hover:border-primary hover:shadow-elevated transition-all duration-300 overflow-hidden group text-left cursor-pointer"
                 >
                   {/* Image */}
@@ -298,7 +278,7 @@ export default function CategoryPage() {
           </div>
 
           {/* No Results */}
-          {flatProducts.length === 0 && (
+          {groupedProducts.length === 0 && (
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}

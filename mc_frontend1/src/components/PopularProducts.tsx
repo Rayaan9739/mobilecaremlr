@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import api from "@/lib/api";
 import { resolveProductImage, getProductFallbackImage } from "@/utils/productImage";
+import { getProductDetailPath } from "@/utils/productVariants";
 
 interface Product {
   id: string;
@@ -116,38 +117,39 @@ export function PopularProducts() {
             >
               <button
                 type="button"
-                onClick={() => navigate(`/product/new/${product.id}`)}
-                className="w-full h-full bg-white rounded-lg sm:rounded-2xl border border-border hover:border-primary hover:shadow-elevated transition-all duration-300 overflow-hidden group text-left flex flex-col"
+                onClick={() => navigate(getProductDetailPath(product))}
+                className="w-full h-full flex flex-col bg-white rounded-lg sm:rounded-2xl border border-gray-200 hover:border-primary hover:shadow-lg transition-all duration-300 overflow-hidden group text-left"
               >
-                {/* Image */}
-                <div className="relative aspect-square bg-secondary/20 overflow-hidden w-full shrink-0">
-                  {product.discount && product.originalPrice && product.originalPrice > product.price && (
-                    <div className="absolute top-1 right-1 sm:top-2 sm:right-2 z-10 bg-red-500 text-white text-[8px] sm:text-[10px] font-bold px-1 sm:px-2 py-0.5 rounded-sm sm:rounded-full">
-                      -{Math.round(product.discount)}%
-                    </div>
-                  )}
-                  {product.rating && (
-                    <div className="absolute bottom-1 left-1 sm:top-2 sm:left-2 z-10 bg-white/95 backdrop-blur text-foreground text-[8px] sm:text-[10px] font-bold px-1 sm:px-2 py-0.5 rounded-sm sm:rounded-full flex items-center gap-0.5 shadow-sm border border-neutral-100">
-                      <Star className="w-2 h-2 sm:w-2.5 sm:h-2.5 fill-amber-400 text-amber-400" />
-                      {product.rating}
-                    </div>
-                  )}
-                  <img
-                    src={resolveProductImage(product)}
-                    alt={product.name}
-                    className="w-full h-full object-contain p-1.5 sm:p-3 transition-transform duration-500 group-hover:scale-105"
-                    onError={(e) => { e.currentTarget.src = getProductFallbackImage(); }}
-                    loading="eager"
-                  />
+                {/* Image Area */}
+                <div className="relative w-full bg-white overflow-hidden shrink-0" style={{ paddingBottom: "75%" }}>
+                  <div className="absolute inset-0 flex items-center justify-center p-1.5 sm:p-5">
+                    {product.discount && product.originalPrice && product.originalPrice > product.price && (
+                      <div className="absolute top-1 right-1 z-10 bg-red-500 text-white text-[8px] sm:text-[10px] font-bold px-1 sm:px-2 py-0.5 rounded-sm sm:rounded-full">
+                        -{Math.round(product.discount)}%
+                      </div>
+                    )}
+                    {product.rating && (
+                      <div className="absolute bottom-1 left-1 z-10 bg-white/95 backdrop-blur text-foreground text-[8px] sm:text-[10px] font-bold px-1 sm:px-2 py-0.5 rounded-sm sm:rounded-full flex items-center gap-0.5 shadow-sm border border-neutral-100">
+                        <Star className="w-2 h-2 sm:w-2.5 sm:h-2.5 fill-amber-400 text-amber-400" />
+                        {product.rating}
+                      </div>
+                    )}
+                    <img
+                      src={resolveProductImage(product)}
+                      alt={product.name}
+                      className="max-w-full max-h-full object-contain transition-transform duration-500 group-hover:scale-105"
+                      onError={(e) => { e.currentTarget.src = getProductFallbackImage(); }}
+                    />
+                  </div>
                 </div>
                 {/* Info */}
-                <div className="p-1.5 sm:p-3 flex flex-col flex-1 justify-between">
-                  <h3 className="text-[10px] sm:text-xs md:text-sm font-medium sm:font-semibold text-foreground mb-1 line-clamp-2 leading-tight">
+                <div className="p-1.5 sm:p-4 flex flex-col flex-1 border-t border-gray-100 justify-between">
+                  <h3 className="text-[10px] sm:text-xs md:text-sm font-medium sm:font-bold text-gray-800 mb-1 line-clamp-2 leading-snug uppercase tracking-wide">
                     {product.name}
                   </h3>
                   <div>
                     <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2 flex-wrap">
-                      <span className="text-xs sm:text-sm md:text-base font-bold sm:font-black text-primary">
+                      <span className="text-xs sm:text-base font-bold sm:font-black text-primary">
                         ₹{product.price.toLocaleString("en-IN")}
                       </span>
                       {product.discount && product.originalPrice && product.originalPrice > product.price && (

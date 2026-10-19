@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { useCart } from "@/contexts/CartContext";
 import api from "@/lib/api";
 import { resolveProductImage, getProductFallbackImage } from "@/utils/productImage";
+import { getProductDetailPath } from "@/utils/productVariants";
 
 interface Product {
   id: string;
@@ -143,7 +144,7 @@ export function FeaturedMobiles() {
               }`}
             >
               <div
-                onClick={() => navigate(`/product/new/${phone.id}`)}
+                onClick={() => navigate(getProductDetailPath(phone))}
                 className="bg-card rounded-md sm:rounded-xl overflow-hidden border border-border/50 shadow-sm hover:shadow-elevated transition-all duration-300 flex flex-col h-full cursor-pointer max-w-xs mx-auto w-full"
               >
                 <div className="aspect-square relative overflow-hidden bg-secondary/30 rounded-sm sm:rounded-lg mb-3 sm:mb-6 flex items-center justify-center">

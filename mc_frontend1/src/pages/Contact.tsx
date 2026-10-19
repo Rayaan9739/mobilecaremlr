@@ -8,6 +8,7 @@ import {
   normalizePhoneInput,
   toNormalizedPhoneNumber,
 } from "@/lib/phone";
+import { STORE_ADDRESS, STORE_MAPS_EMBED_URL, STORE_MAPS_SEARCH_URL } from "@/constants/storeLocation";
 
 export default function Contact() {
   const { addContactNotification } = useRepairBooking();
@@ -95,23 +96,32 @@ export default function Contact() {
             </p>
 
             <p className="mt-4 font-semibold">Address:</p>
-            <p className="text-gray-600 mb-6 text-sm md:text-base">
-              Prakash Beedi Building,
-              <br />
-              K.S. Rao Road, Near Passport Office,
-              <br />
-              Kodialbail, Mangaluru, Karnataka 575003.
-            </p>
+            <a
+              href={STORE_MAPS_SEARCH_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-gray-600 mb-6 block text-sm md:text-base hover:text-primary transition-colors"
+            >
+              {STORE_ADDRESS}
+            </a>
 
             {/* MAP */}
             <div className="w-full h-[260px] rounded-xl overflow-hidden border">
               <iframe
                 title="Location Map"
-                src="https://www.google.com/maps?q=Prakash%20Beedi%20Building%2C%20KS%20Rao%20Road%2C%20Mangaluru&output=embed"
+                src={STORE_MAPS_EMBED_URL}
                 className="w-full h-full border-0"
                 loading="lazy"
               />
             </div>
+            <a
+              href={STORE_MAPS_SEARCH_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-block text-sm font-medium text-primary hover:underline"
+            >
+              Open in Google Maps
+            </a>
           </div>
 
           {/* RIGHT — FORM */}

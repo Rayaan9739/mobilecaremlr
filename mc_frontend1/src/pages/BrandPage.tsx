@@ -23,6 +23,7 @@ import { FilterPanel } from "@/components/filtering/FilterPanel";
 import { extractFilterOptions, filterProducts } from "@/utils/filterUtils";
 import { ProductListHeader } from "@/components/ProductListHeader";
 import { findBrandBySlug, getBrandInitials } from "@/services/brandService";
+import { getProductDetailPath } from "@/utils/productVariants";
 
 // Brand aliases for matching
 const brandAliases = {
@@ -378,11 +379,7 @@ function BrandPage() {
               >
                 <button
                   type="button"
-                  onClick={() =>
-                    navigate(
-                      `/product/${String(product.category).toLowerCase() === "mobile" ? "new" : "accessory"}/${product.id}`,
-                    )
-                  }
+                  onClick={() => navigate(getProductDetailPath(product))}
                   className="w-full h-full flex flex-col bg-white rounded-lg sm:rounded-2xl border border-gray-200 hover:border-primary hover:shadow-lg transition-all duration-300 overflow-hidden group text-left cursor-pointer"
                 >
                   {/* Image Area */}
