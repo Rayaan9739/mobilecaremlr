@@ -8,6 +8,7 @@ import {
 
 interface CartProduct {
   id: string | number;
+  cartItemId?: string;
   productId?: string | number;
   name: string;
   price: number;
@@ -21,6 +22,9 @@ interface CartProduct {
   offerText?: string;
   originalPrice?: number;
   variantId?: string;
+  parentProductId?: string;
+  selectedStorageVariantId?: string;
+  selectedColorVariantId?: string;
   selectedColor?: string;
   selectedStorage?: string;
 }
@@ -43,6 +47,18 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
+const buildCartItemId = (product: CartProduct) => {
+  if (product.variantId) {
+    return `${String(product.productId || product.parentProductId || product.id)}::${product.variantId}`;
+  }
+  const productId = String(product.id);
+  const storage = String(product.selectedStorage || "").trim().toLowerCase();
+  const color = String(product.selectedColor || "").trim().toLowerCase();
+  return storage || color
+    ? `${productId}::${storage}::${color}`
+    : productId;
+};
+
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
 
@@ -51,7 +67,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
     const savedCart = localStorage.getItem("cart");
     if (savedCart) {
       try {
-        setCart(JSON.parse(savedCart));
+        const savedItems = JSON.parse(savedCart) as CartItem[];
+        setCart(
+          savedItems.map((item) => ({
+            ...item,
+            product: {
+              ...item.product,
+              cartItemId:
+                item.product.cartItemId || buildCartItemId(item.product),
+            },
+          })),
+        );
       } catch (e) {
         console.error("Failed to parse cart from localStorage");
       }
@@ -64,25 +90,36 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [cart]);
 
   const addToCart = (product: CartProduct, quantity = 1) => {
-    const productId = String(product.id);
+    const cartProduct = {
+      ...product,
+      cartItemId: product.cartItemId || buildCartItemId(product),
+    };
+    const cartItemId = cartProduct.cartItemId;
     setCart((prevCart) => {
       const existingItem = prevCart.find(
-        (item) => String(item.product.id) === productId
+        (item) =>
+          (item.product.cartItemId || buildCartItemId(item.product)) ===
+          cartItemId,
       );
       if (existingItem) {
         return prevCart.map((item) =>
-          String(item.product.id) === productId
+          (item.product.cartItemId || buildCartItemId(item.product)) ===
+          cartItemId
             ? { ...item, quantity: item.quantity + quantity }
             : item
         );
       }
-      return [...prevCart, { product, quantity }];
+      return [...prevCart, { product: cartProduct, quantity }];
     });
   };
 
   const removeFromCart = (productId: string | number) => {
     setCart((prevCart) =>
-      prevCart.filter((item) => String(item.product.id) !== String(productId))
+      prevCart.filter(
+        (item) =>
+          (item.product.cartItemId || buildCartItemId(item.product)) !==
+          String(productId),
+      )
     );
   };
 
@@ -93,7 +130,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
     setCart((prevCart) =>
       prevCart.map((item) =>
-        String(item.product.id) === String(productId) ? { ...item, quantity } : item
+        (item.product.cartItemId || buildCartItemId(item.product)) ===
+        String(productId)
+          ? { ...item, quantity }
+          : item
       )
     );
   };

@@ -18,6 +18,7 @@ import {
   Package,
 } from "lucide-react";
 import { Header } from "@/components/Header";
+import { isPhoneCategory } from "@/utils/categoryUtils";
 import { Footer } from "@/components/Footer";
 import { MobilesHero } from "@/components/MobilesHero";
 import { useCart } from "@/contexts/CartContext";
@@ -119,7 +120,10 @@ const scrollCategoryName = (name: string) =>
   name.toLowerCase().replace(/[\s-]+/g, "_");
 
 const normalizeCategoryName = (value: string) =>
-  value.toLowerCase().replace(/[\s-]+/g, "_").trim();
+  value
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_")
+    .trim();
 
 const categoryDisplayName = (value: string) =>
   value
@@ -153,7 +157,10 @@ export default function MobilesAccessories() {
 
   const liveTrendingCategories = useMemo(() => {
     const staticByCategory = new Map(
-      trendingCategories.map((item) => [normalizeCategoryName(item.category), item]),
+      trendingCategories.map((item) => [
+        normalizeCategoryName(item.category),
+        item,
+      ]),
     );
 
     const merged = (liveCategories || [])
@@ -171,7 +178,9 @@ export default function MobilesAccessories() {
       })
       .filter((item) => Boolean(item.name));
 
-    const existing = new Set(merged.map((item) => normalizeCategoryName(item.category)));
+    const existing = new Set(
+      merged.map((item) => normalizeCategoryName(item.category)),
+    );
     const fallbackStatic = trendingCategories
       .filter((item) => !existing.has(normalizeCategoryName(item.category)))
       .map((item) => ({
@@ -219,36 +228,40 @@ export default function MobilesAccessories() {
         const counts: Record<string, number> = {};
 
         // Calculate counts from all products
-        const categorySource = liveCategories.length > 0 ? liveCategories : trendingCategories.map((item) => ({
-          name: item.category,
-          displayName: item.name,
-          image: "",
-          icon: "",
-        }));
+        const categorySource =
+          liveCategories.length > 0
+            ? liveCategories
+            : trendingCategories.map((item) => ({
+                name: item.category,
+                displayName: item.name,
+                image: "",
+                icon: "",
+              }));
 
         for (const cat of categorySource) {
-          const categoryKey = normalizeCategoryName(cat.name || cat.displayName || "");
+          const categoryKey = normalizeCategoryName(
+            cat.name || cat.displayName || "",
+          );
           const displayKey = String(cat.displayName || cat.name || "");
           if (cat.isAccessories) {
-            // Accessories: exclude MOBILE and USED_PHONE categories
+            // Accessories include every category except phone products.
             counts[categoryKey] = allProducts.filter((p) => {
-              const category = p.category?.toUpperCase().replace(/[\s-]+/g, '_');
-              return (
-                category !== "MOBILE" &&
-                category !== "USED_PHONE" &&
-                category !== "USED_PHONES"
-              );
+              return !isPhoneCategory(p.category);
             }).length;
-          } else if (categoryKey === 'used_phone') {
+          } else if (categoryKey === "used_phone") {
             // Used Phones: match USED_PHONE category
             counts[categoryKey] = allProducts.filter((p) => {
-              const category = p.category?.toUpperCase().replace(/[\s-]+/g, '_');
+              const category = p.category
+                ?.toUpperCase()
+                .replace(/[\s-]+/g, "_");
               return category === "USED_PHONE" || category === "USED_PHONES";
             }).length;
           } else {
             // Regular category filtering with normalization
             counts[categoryKey] = allProducts.filter((p) => {
-              const category = p.category?.toUpperCase().replace(/[\s-]+/g, '_');
+              const category = p.category
+                ?.toUpperCase()
+                .replace(/[\s-]+/g, "_");
               return category === categoryKey.toUpperCase();
             }).length;
           }
@@ -288,7 +301,10 @@ export default function MobilesAccessories() {
 
     scrollLockRef.current = true;
     const scrollAmount = Math.max(260, container.clientWidth * 0.75);
-    const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+    const maxScroll = Math.max(
+      0,
+      container.scrollWidth - container.clientWidth,
+    );
     const currentLeft = container.scrollLeft;
     const nextLeft =
       direction === "left"
@@ -409,11 +425,20 @@ export default function MobilesAccessories() {
                     transition={{ delay: index * 0.05 }}
                     onClick={() => {
                       if (cat.isAccessories) {
-                        console.log('🏷️ Category clicked:', cat.name, '-> /products?category=accessories');
-                        navigate('/products?category=accessories');
+                        console.log(
+                          "🏷️ Category clicked:",
+                          cat.name,
+                          "-> /products?category=accessories",
+                        );
+                        navigate("/products?category=accessories");
                       } else {
                         const categoryParam = scrollCategoryName(cat.category);
-                        console.log('🏷️ Category clicked:', cat.name, '-> category:', categoryParam);
+                        console.log(
+                          "🏷️ Category clicked:",
+                          cat.name,
+                          "-> category:",
+                          categoryParam,
+                        );
                         navigate(`/products?category=${categoryParam}`);
                       }
                     }}
@@ -726,11 +751,18 @@ function ProductCard({
     const activeVariant = phone.variants[0];
     addToCart({
       id: activeVariant?.variantId || phone.groupId,
-      productId: activeVariant?.product.id || phone.groupId,
+      productId:
+        activeVariant?.product.parentProductId ||
+        activeVariant?.product.id ||
+        phone.groupId,
       name: phone.name,
       price: activeVariant?.price || phone.minPrice,
       image: activeVariant?.image || phone.image,
       variantId: activeVariant?.variantId,
+      selectedStorageVariantId:
+        activeVariant?.product.storageVariantId,
+      selectedColorVariantId:
+        activeVariant?.product.colorVariantId,
       selectedColor: activeVariant?.color,
       selectedStorage: activeVariant?.storage,
     });
@@ -751,14 +783,19 @@ function ProductCard({
         className="w-full h-full flex flex-col bg-white rounded-lg sm:rounded-2xl border border-gray-200 hover:border-primary hover:shadow-lg transition-all duration-300 overflow-hidden group text-left cursor-pointer"
       >
         {/* Image Area */}
-        <div className="relative w-full bg-white overflow-hidden shrink-0" style={{ paddingBottom: "75%" }}>
+        <div
+          className="relative w-full bg-white overflow-hidden shrink-0"
+          style={{ paddingBottom: "75%" }}
+        >
           <div className="absolute inset-0 flex items-center justify-center p-1.5 sm:p-5">
-            {phone.discount && phone.originalPrice && phone.originalPrice > phone.minPrice && (
-              <div className="absolute top-1 right-1 z-10 bg-red-500 text-white text-[8px] sm:text-[10px] font-bold px-1 sm:px-2 py-0.5 rounded-sm sm:rounded-full">
-                -{Math.round(phone.discount)}%
-              </div>
-            )}
-            {phone.rating && (
+            {Boolean(phone.discount) &&
+              phone.originalPrice &&
+              phone.originalPrice > phone.minPrice && (
+                <div className="absolute top-1 right-1 z-10 bg-red-500 text-white text-[8px] sm:text-[10px] font-bold px-1 sm:px-2 py-0.5 rounded-sm sm:rounded-full">
+                  -{Math.round(phone.discount)}%
+                </div>
+              )}
+            {Boolean(phone.rating) && (
               <div className="absolute bottom-1 left-1 z-10 bg-white/95 backdrop-blur text-foreground text-[8px] sm:text-[10px] font-bold px-1 sm:px-2 py-0.5 rounded-sm sm:rounded-full flex items-center gap-0.5 shadow-sm border border-neutral-100">
                 <Star className="w-2 h-2 sm:w-2.5 sm:h-2.5 fill-amber-400 text-amber-400" />
                 {phone.rating}
@@ -789,11 +826,13 @@ function ProductCard({
               <span className="text-xs sm:text-base font-bold sm:font-black text-primary">
                 ₹{phone.minPrice.toLocaleString("en-IN")}
               </span>
-              {phone.discount && phone.originalPrice && phone.originalPrice > phone.minPrice && (
-                <span className="text-[9px] sm:text-xs text-muted-foreground line-through font-normal">
-                  ₹{Math.round(phone.originalPrice).toLocaleString("en-IN")}
-                </span>
-              )}
+              {Boolean(phone.discount) &&
+                phone.originalPrice &&
+                phone.originalPrice > phone.minPrice && (
+                  <span className="text-[9px] sm:text-xs text-muted-foreground line-through font-normal">
+                    ₹{Math.round(phone.originalPrice).toLocaleString("en-IN")}
+                  </span>
+                )}
             </div>
           </div>
         </div>

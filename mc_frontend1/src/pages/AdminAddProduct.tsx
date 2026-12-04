@@ -1,4 +1,11 @@
-import { ChangeEvent, DragEvent, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ChangeEvent,
+  DragEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useNavigate } from "react-router-dom";
 import {
   BadgePercent,
@@ -39,6 +46,7 @@ import {
 } from "@/components/ui/select";
 import { useProducts } from "@/contexts/ProductContext";
 import api from "@/lib/api";
+import { getStorageColorVariantId } from "@/utils/productVariants";
 
 type BrandResource = {
   id: string;
@@ -53,6 +61,7 @@ type ColorDraft = {
   hex: string;
   dotImage: string;
   images: string[];
+  stock: number;
   inStock: boolean;
 };
 
@@ -103,14 +112,23 @@ const normalizeHighlightDrafts = (value: unknown): HighlightDraft[] => {
         if (typeof item === "string") {
           const text = item.trim();
           return text
-            ? { id: createId("highlight"), icon: resolveHighlightIcon(text), text }
+            ? {
+                id: createId("highlight"),
+                icon: resolveHighlightIcon(text),
+                text,
+              }
             : null;
         }
 
         if (item && typeof item === "object") {
           const source = item as HighlightSource;
           const text = String(source.featureText || source.text || "").trim();
-          const icon = String(source.featureIcon || source.icon || resolveHighlightIcon(text) || "").trim();
+          const icon = String(
+            source.featureIcon ||
+              source.icon ||
+              resolveHighlightIcon(text) ||
+              "",
+          ).trim();
           return text
             ? {
                 id: createId("highlight"),
@@ -139,7 +157,8 @@ const normalizeHighlightDrafts = (value: unknown): HighlightDraft[] => {
         return valueText
           ? {
               id: createId("highlight"),
-              icon: String(icon || "").trim() || resolveHighlightIcon(valueText),
+              icon:
+                String(icon || "").trim() || resolveHighlightIcon(valueText),
               text: valueText,
             }
           : null;
@@ -159,6 +178,7 @@ const createColor = (): ColorDraft => ({
   hex: "#000000",
   dotImage: "",
   images: [],
+  stock: 1,
   inStock: true,
 });
 
@@ -180,7 +200,10 @@ const createHighlight = (): HighlightDraft => ({
 });
 
 const normalizeCategory = (value: string) =>
-  value.trim().toUpperCase().replace(/[\s-]+/g, "_");
+  value
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, "_");
 
 const categoryFormConfig: Record<
   string,
@@ -198,11 +221,13 @@ const categoryFormConfig: Record<
 > = {
   MOBILE: {
     simpleLabel: "Phone Details",
-    simpleHint: "Phones usually use storage variants and per-color product cards.",
+    simpleHint:
+      "Phones usually use storage variants and per-color product cards.",
     showStorageVariants: true,
     highlightLabel: "Phone Highlights",
     namePlaceholder: "iPhone 15 Pro",
-    descriptionPlaceholder: "Describe the phone, chipset, display, battery, and cameras.",
+    descriptionPlaceholder:
+      "Describe the phone, chipset, display, battery, and cameras.",
     pricePlaceholder: "99999",
     originalPricePlaceholder: "109999",
     simpleImageLabel: "Phone Images",
@@ -213,18 +238,21 @@ const categoryFormConfig: Record<
     showStorageVariants: true,
     highlightLabel: "Condition Highlights",
     namePlaceholder: "Samsung Galaxy S23 Used",
-    descriptionPlaceholder: "Mention grade, battery health, cosmetic condition, and warranty.",
+    descriptionPlaceholder:
+      "Mention grade, battery health, cosmetic condition, and warranty.",
     pricePlaceholder: "59999",
     originalPricePlaceholder: "64999",
     simpleImageLabel: "Phone Images",
   },
   ACCESSORIES: {
     simpleLabel: "Accessory Details",
-    simpleHint: "Accessories are usually listed as a single product without storage variants.",
+    simpleHint:
+      "Accessories are usually listed as a single product without storage variants.",
     showStorageVariants: false,
     highlightLabel: "Accessory Highlights",
     namePlaceholder: "Type-C Fast Charger",
-    descriptionPlaceholder: "Describe compatibility, material, pack contents, and warranty.",
+    descriptionPlaceholder:
+      "Describe compatibility, material, pack contents, and warranty.",
     pricePlaceholder: "999",
     originalPricePlaceholder: "1299",
     simpleImageLabel: "Accessory Images",
@@ -235,7 +263,8 @@ const categoryFormConfig: Record<
     showStorageVariants: false,
     highlightLabel: "Charger Highlights",
     namePlaceholder: "25W Super Fast Charger",
-    descriptionPlaceholder: "Add charging wattage, supported devices, and cable details.",
+    descriptionPlaceholder:
+      "Add charging wattage, supported devices, and cable details.",
     pricePlaceholder: "1299",
     originalPricePlaceholder: "1599",
     simpleImageLabel: "Charger Images",
@@ -246,7 +275,8 @@ const categoryFormConfig: Record<
     showStorageVariants: false,
     highlightLabel: "Cable Highlights",
     namePlaceholder: "USB-C to USB-C Cable",
-    descriptionPlaceholder: "Specify length, data speed, charging speed, and compatibility.",
+    descriptionPlaceholder:
+      "Specify length, data speed, charging speed, and compatibility.",
     pricePlaceholder: "499",
     originalPricePlaceholder: "699",
     simpleImageLabel: "Cable Images",
@@ -257,7 +287,8 @@ const categoryFormConfig: Record<
     showStorageVariants: false,
     highlightLabel: "Headphone Highlights",
     namePlaceholder: "Wireless Headphones",
-    descriptionPlaceholder: "Describe sound quality, battery backup, connectivity, and mic support.",
+    descriptionPlaceholder:
+      "Describe sound quality, battery backup, connectivity, and mic support.",
     pricePlaceholder: "1999",
     originalPricePlaceholder: "2499",
     simpleImageLabel: "Headphone Images",
@@ -268,7 +299,8 @@ const categoryFormConfig: Record<
     showStorageVariants: false,
     highlightLabel: "Speaker Highlights",
     namePlaceholder: "Bluetooth Speaker",
-    descriptionPlaceholder: "Mention output wattage, battery life, waterproof rating, and size.",
+    descriptionPlaceholder:
+      "Mention output wattage, battery life, waterproof rating, and size.",
     pricePlaceholder: "1499",
     originalPricePlaceholder: "1999",
     simpleImageLabel: "Speaker Images",
@@ -279,7 +311,8 @@ const categoryFormConfig: Record<
     showStorageVariants: false,
     highlightLabel: "Watch Highlights",
     namePlaceholder: "Smart Watch",
-    descriptionPlaceholder: "Mention display size, health features, battery backup, and connectivity.",
+    descriptionPlaceholder:
+      "Mention display size, health features, battery backup, and connectivity.",
     pricePlaceholder: "3499",
     originalPricePlaceholder: "4999",
     simpleImageLabel: "Watch Images",
@@ -290,7 +323,8 @@ const categoryFormConfig: Record<
     showStorageVariants: false,
     highlightLabel: "Camera Highlights",
     namePlaceholder: "Action Camera",
-    descriptionPlaceholder: "Mention resolution, lens quality, battery, and storage support.",
+    descriptionPlaceholder:
+      "Mention resolution, lens quality, battery, and storage support.",
     pricePlaceholder: "7999",
     originalPricePlaceholder: "9999",
     simpleImageLabel: "Camera Images",
@@ -301,7 +335,8 @@ const categoryFormConfig: Record<
     showStorageVariants: false,
     highlightLabel: "Gaming Highlights",
     namePlaceholder: "Gaming Controller",
-    descriptionPlaceholder: "Describe compatibility, build quality, performance, and warranty.",
+    descriptionPlaceholder:
+      "Describe compatibility, build quality, performance, and warranty.",
     pricePlaceholder: "2499",
     originalPricePlaceholder: "2999",
     simpleImageLabel: "Gaming Product Images",
@@ -403,7 +438,9 @@ const cropSquareImage = (file: File): Promise<File> =>
             return;
           }
 
-          resolve(new File([blob], file.name, { type: file.type || "image/jpeg" }));
+          resolve(
+            new File([blob], file.name, { type: file.type || "image/jpeg" }),
+          );
         },
         file.type || "image/jpeg",
         0.9,
@@ -426,7 +463,14 @@ export default function AdminAddProduct({
   onCancel?: () => void;
 }) {
   const navigate = useNavigate();
-  const { products, categories, createProduct, uploadImage, updateProduct } = useProducts();
+  const {
+    products,
+    categories,
+    createProduct,
+    uploadImage,
+    updateProduct,
+    deleteProduct,
+  } = useProducts();
   const descriptionRef = useRef<HTMLDivElement | null>(null);
   const descriptionImageRef = useRef<HTMLInputElement | null>(null);
 
@@ -437,15 +481,22 @@ export default function AdminAddProduct({
   const [category, setCategory] = useState("");
   const [rating, setRating] = useState("");
   const [reviewCount, setReviewCount] = useState("");
-  const [highlights, setHighlights] = useState<HighlightDraft[]>([createHighlight()]);
+  const [highlights, setHighlights] = useState<HighlightDraft[]>([
+    createHighlight(),
+  ]);
   const [exchangeOffer, setExchangeOffer] = useState<ExchangeOfferDraft>({
     enabled: false,
     title: "Exchange Offer",
     details: "",
   });
-  const [hasVariants, setHasVariants] = useState(() => Boolean(!editingProduct));
+  const [hasVariants, setHasVariants] = useState(() =>
+    Boolean(!editingProduct),
+  );
   const [storages, setStorages] = useState<StorageDraft[]>([createStorage()]);
   const [simpleImages, setSimpleImages] = useState<string[]>([]);
+  const [simpleDraggedIndex, setSimpleDraggedIndex] = useState<number | null>(
+    null,
+  );
   const [simpleOriginalPrice, setSimpleOriginalPrice] = useState("");
   const [simpleSellingPrice, setSimpleSellingPrice] = useState("");
   const [simpleInStock, setSimpleInStock] = useState(true);
@@ -502,10 +553,16 @@ export default function AdminAddProduct({
     setDescriptionHtml(editingProduct.description || "");
     setRating(editingProduct.rating?.toString() || "");
     setReviewCount(editingProduct.reviewsCount?.toString() || "");
-    const existingHighlights = normalizeHighlightDrafts(editingProduct.highlights);
-    setHighlights(existingHighlights.length > 0 ? existingHighlights : [createHighlight()]);
+    const existingHighlights = normalizeHighlightDrafts(
+      editingProduct.highlights,
+    );
+    setHighlights(
+      existingHighlights.length > 0 ? existingHighlights : [createHighlight()],
+    );
     const offerData =
-      editingProduct.highlights && typeof editingProduct.highlights === "object" && !Array.isArray(editingProduct.highlights)
+      editingProduct.highlights &&
+      typeof editingProduct.highlights === "object" &&
+      !Array.isArray(editingProduct.highlights)
         ? (editingProduct.highlights as Record<string, any>).exchangeOffer || {}
         : {};
     setExchangeOffer({
@@ -513,8 +570,22 @@ export default function AdminAddProduct({
       title: String(offerData?.title || "Exchange Offer"),
       details: String(offerData?.details || ""),
     });
-    setHasVariants(false);
-    setSimpleImages(editingProduct.images || (editingProduct.image ? [editingProduct.image] : []));
+    setHasVariants(
+      Boolean(
+        editingProduct.familyId ||
+          editingProduct.storageOption ||
+          (Array.isArray(editingProduct.storageVariants) &&
+            editingProduct.storageVariants.length > 0) ||
+          (Array.isArray(editingProduct.colors) &&
+            editingProduct.colors.length > 0) ||
+          (Array.isArray(editingProduct.colorVariants) &&
+            editingProduct.colorVariants.length > 0),
+      ),
+    );
+    setSimpleImages(
+      editingProduct.images ||
+        (editingProduct.image ? [editingProduct.image] : []),
+    );
     setSimpleOriginalPrice(editingProduct.originalPrice?.toString() || "");
     setSimpleSellingPrice(editingProduct.price?.toString() || "");
     setSimpleInStock(Boolean(editingProduct.stock > 0));
@@ -533,13 +604,54 @@ export default function AdminAddProduct({
       bestSelling:
         Boolean(editingProduct.productSections?.bestSelling) ||
         Boolean(editingProduct.isBestSeller),
-      flagship:
-        Boolean(editingProduct.productSections?.flagship) || false,
+      flagship: Boolean(editingProduct.productSections?.flagship) || false,
     });
 
-    // Populate storages and colors from family products or single product
-    if (editingProduct.familyId) {
-      const familyProducts = products.filter((p: any) => p.familyId === editingProduct.familyId);
+    // Populate storages and colors from nested variants, family products, or
+    // a single product (backward compatibility for every stored shape).
+    const nestedStorageVariants = Array.isArray(editingProduct.storageVariants)
+      ? editingProduct.storageVariants
+      : [];
+
+    if (nestedStorageVariants.length > 0) {
+      setStorages(
+        nestedStorageVariants.map((storage: any) => ({
+          id: storage.id || createId("storage"),
+          storage: storage.storage || "",
+          originalPrice: storage.originalPrice?.toString() || "",
+          sellingPrice: (
+            storage.sellingPrice ??
+            storage.price ??
+            ""
+          ).toString(),
+          applyDiscount: false,
+          comparativePrice: "",
+          inStock:
+            storage.inStock !== false && Number(storage.stock ?? 1) > 0,
+          colors: (storage.colorVariants || storage.colors || []).map(
+            (color: any) => ({
+              id: color.id || createId("color"),
+              name: color.name || "",
+              hex: color.hex || "#000000",
+              dotImage: color.dotImage || color.image || "",
+              images: Array.isArray(color.images) ? color.images : [],
+              stock: Math.max(
+                0,
+                Number(
+                  color.stock ??
+                    (color.inStock === false ? 0 : storage.stock ?? 1),
+                ),
+              ),
+              inStock:
+                color.inStock !== false && Number(color.stock ?? 1) > 0,
+            }),
+          ),
+        })),
+      );
+    } else if (editingProduct.familyId) {
+      const familyProducts = products.filter(
+        (p: any) => p.familyId === editingProduct.familyId,
+      );
       if (familyProducts.length > 0) {
         const grouped: Record<string, StorageDraft> = {};
         familyProducts.forEach((fp: any) => {
@@ -557,10 +669,24 @@ export default function AdminAddProduct({
             };
           }
 
-          const colorName = fp.colorName || fp.colors?.[0]?.name || fp.colorVariants?.[0]?.name || "";
-          const colorHex = fp.colorHex || fp.colors?.[0]?.hex || fp.colorVariants?.[0]?.hex || "#000000";
-          const dotImage = fp.colors?.[0]?.image || fp.colorVariants?.[0]?.image || fp.images?.[0] || "";
-          const images = fp.images?.length ? fp.images : fp.colors?.[0]?.images || fp.colorVariants?.[0]?.images || [];
+          const colorName =
+            fp.colorName ||
+            fp.colors?.[0]?.name ||
+            fp.colorVariants?.[0]?.name ||
+            "";
+          const colorHex =
+            fp.colorHex ||
+            fp.colors?.[0]?.hex ||
+            fp.colorVariants?.[0]?.hex ||
+            "#000000";
+          const dotImage =
+            fp.colors?.[0]?.image ||
+            fp.colorVariants?.[0]?.image ||
+            fp.images?.[0] ||
+            "";
+          const images = Array.isArray(fp.images) && fp.images.length
+            ? fp.images
+            : fp.colors?.[0]?.images || fp.colorVariants?.[0]?.images || [];
 
           grouped[storageKey].colors.push({
             id: createId("color"),
@@ -568,12 +694,22 @@ export default function AdminAddProduct({
             hex: colorHex,
             dotImage,
             images,
+            stock: Math.max(0, Number(fp.stock) || 0),
             inStock: fp.stock > 0,
           });
         });
-        setStorages(Object.values(grouped));
+        setStorages(
+          Object.values(grouped).map((storageDraft) => ({
+            ...storageDraft,
+            // A storage is in stock when at least one of its colors is.
+            inStock: storageDraft.colors.some((color) => color.inStock),
+          })),
+        );
       }
-    } else if (editingProduct.storageOption || (editingProduct.colors && editingProduct.colors.length)) {
+    } else if (
+      editingProduct.storageOption ||
+      (editingProduct.colors && editingProduct.colors.length)
+    ) {
       const storagesFromProduct: StorageDraft[] = [
         {
           id: createId("storage"),
@@ -589,6 +725,7 @@ export default function AdminAddProduct({
             hex: c.hex || "#000000",
             dotImage: c.image || "",
             images: c.images || [],
+            stock: Math.max(0, Number(editingProduct.stock) || 0),
             inStock: editingProduct.stock > 0,
           })),
         },
@@ -647,7 +784,9 @@ export default function AdminAddProduct({
     }
   };
 
-  const handleDescriptionImage = async (event: ChangeEvent<HTMLInputElement>) => {
+  const handleDescriptionImage = async (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
     const file = event.target.files?.[0];
 
     if (!file) return;
@@ -661,20 +800,25 @@ export default function AdminAddProduct({
       descriptionRef.current?.appendChild(image);
       setDescriptionHtml(descriptionRef.current?.innerHTML || "");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Image upload failed");
+      toast.error(
+        error instanceof Error ? error.message : "Image upload failed",
+      );
     } finally {
       event.target.value = "";
     }
   };
 
-  const addHighlight = () => setHighlights((prev) => [...prev, createHighlight()]);
+  const addHighlight = () =>
+    setHighlights((prev) => [...prev, createHighlight()]);
   const updateHighlight = (id: string, patch: Partial<HighlightDraft>) => {
     setHighlights((prev) =>
       prev.map((item) => (item.id === id ? { ...item, ...patch } : item)),
     );
   };
   const removeHighlight = (id: string) => {
-    setHighlights((prev) => (prev.length === 1 ? prev : prev.filter((item) => item.id !== id)));
+    setHighlights((prev) =>
+      prev.length === 1 ? prev : prev.filter((item) => item.id !== id),
+    );
   };
 
   const addStorage = () => setStorages((prev) => [...prev, createStorage()]);
@@ -689,11 +833,10 @@ export default function AdminAddProduct({
 
   const deleteStorage = (storageId: string) => {
     if (editingProduct) {
-      if (!confirm("Are you sure you want to delete this storage variant?")) return;
+      if (!confirm("Are you sure you want to delete this storage variant?"))
+        return;
     }
-    setStorages((prev) =>
-      prev.length === 1 ? prev : prev.filter((storage) => storage.id !== storageId),
-    );
+    setStorages((prev) => prev.filter((storage) => storage.id !== storageId));
   };
 
   const addColor = (storageId: string) => {
@@ -727,17 +870,15 @@ export default function AdminAddProduct({
 
   const deleteColor = (storageId: string, colorId: string) => {
     if (editingProduct) {
-      if (!confirm("Are you sure you want to delete this color variant?")) return;
+      if (!confirm("Are you sure you want to delete this color variant?"))
+        return;
     }
     setStorages((prev) =>
       prev.map((storage) =>
         storage.id === storageId
           ? {
               ...storage,
-              colors:
-                storage.colors.length === 1
-                  ? storage.colors
-                  : storage.colors.filter((color) => color.id !== colorId),
+              colors: storage.colors.filter((color) => color.id !== colorId),
             }
           : storage,
       ),
@@ -771,7 +912,9 @@ export default function AdminAddProduct({
 
       toast.success("Images uploaded");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Image upload failed");
+      toast.error(
+        error instanceof Error ? error.message : "Image upload failed",
+      );
     }
   };
 
@@ -787,7 +930,9 @@ export default function AdminAddProduct({
       updateColor(storageId, colorId, { dotImage: url });
       toast.success("Color dot uploaded");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Image upload failed");
+      toast.error(
+        error instanceof Error ? error.message : "Image upload failed",
+      );
     }
   };
 
@@ -798,7 +943,9 @@ export default function AdminAddProduct({
       const urls = await uploadFiles(files);
       setSimpleImages((prev) => [...prev, ...urls]);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Image upload failed");
+      toast.error(
+        error instanceof Error ? error.message : "Image upload failed",
+      );
     }
   };
 
@@ -891,30 +1038,65 @@ export default function AdminAddProduct({
       return false;
     }
 
+    const seenStorageNames = new Set<string>();
+
     for (const storage of storages) {
-      if (!storage.storage.trim()) {
+      const storageName = storage.storage.trim();
+
+      if (!storageName) {
         toast.error("Storage name is required");
         return false;
       }
 
-      if (!storage.sellingPrice || Number.isNaN(Number(storage.sellingPrice))) {
-        toast.error(`${storage.storage || "Storage"} needs a selling price`);
+      const storageKey = storageName.toLowerCase();
+      if (seenStorageNames.has(storageKey)) {
+        toast.error(`Storage "${storageName}" is added more than once`);
+        return false;
+      }
+      seenStorageNames.add(storageKey);
+
+      if (
+        !Number.isFinite(Number(storage.sellingPrice)) ||
+        Number(storage.sellingPrice) <= 0
+      ) {
+        toast.error(`${storageName} needs a selling price`);
+        return false;
+      }
+
+      if (
+        !Number.isFinite(Number(storage.originalPrice)) ||
+        Number(storage.originalPrice) <= 0
+      ) {
+        toast.error(`${storageName} needs an original price`);
         return false;
       }
 
       if (storage.colors.length === 0) {
-        toast.error(`${storage.storage || "Storage"} needs at least one color`);
+        toast.error(`${storageName} needs at least one color`);
         return false;
       }
 
+      const seenColorNames = new Set<string>();
+
       for (const color of storage.colors) {
-        if (!color.name.trim()) {
+        const colorName = color.name.trim();
+
+        if (!colorName) {
           toast.error("Each color needs a name");
           return false;
         }
 
+        const colorKey = colorName.toLowerCase();
+        if (seenColorNames.has(colorKey)) {
+          toast.error(
+            `Color "${colorName}" is added more than once in ${storageName}`,
+          );
+          return false;
+        }
+        seenColorNames.add(colorKey);
+
         if (color.images.length === 0) {
-          toast.error(`${color.name || "Color"} needs at least one product image`);
+          toast.error(`${colorName} needs at least one product image`);
           return false;
         }
       }
@@ -935,7 +1117,10 @@ export default function AdminAddProduct({
     price: Number(simpleSellingPrice),
     originalPrice: simpleOriginalPrice ? Number(simpleOriginalPrice) : null,
     discount: simpleOriginalPrice
-      ? calculateDiscount(Number(simpleOriginalPrice), Number(simpleSellingPrice))
+      ? calculateDiscount(
+          Number(simpleOriginalPrice),
+          Number(simpleSellingPrice),
+        )
       : null,
     stock: simpleInStock ? 1 : 0,
     images: simpleImages,
@@ -956,7 +1141,8 @@ export default function AdminAddProduct({
           }
         : { enabled: false, title: "", details: "" },
     },
-    isFeatured: isFeatured || productSections.mostPopular || productSections.flagship,
+    isFeatured:
+      isFeatured || productSections.mostPopular || productSections.flagship,
     isWeeklyTrending: isWeeklyTrending || productSections.weeklyTrending,
     isBestSeller: productSections.bestSelling,
     isUsed: productSections.premiumUsed,
@@ -970,7 +1156,110 @@ export default function AdminAddProduct({
     },
   });
 
-  const getFamilyId = () => editingProduct?.familyId || buildFamilyId(productName);
+  const getFamilyId = () =>
+    editingProduct?.familyId || buildFamilyId(productName);
+
+  const buildNestedProductPayload = () => {
+    const firstStorage = storages[0];
+    const firstSellingPrice = Number(firstStorage.sellingPrice);
+    const firstOriginalPrice = Number(firstStorage.originalPrice);
+    const nestedStorageVariants = storages.map((storage) => {
+      const sellingPrice = Number(storage.sellingPrice);
+      const originalPrice = Number(storage.originalPrice);
+
+      return {
+        id: storage.id,
+        storage: storage.storage.trim(),
+        price: sellingPrice,
+        sellingPrice,
+        originalPrice,
+        discount: calculateDiscount(originalPrice, sellingPrice),
+        stock: storage.inStock
+          ? storage.colors.reduce(
+              (sum, color) => sum + (color.inStock ? color.stock : 0),
+              0,
+            )
+          : 0,
+        inStock: storage.inStock,
+        colorVariants: storage.colors.map((color) => ({
+          id: color.id,
+          variantId: getStorageColorVariantId(storage.id, color.id),
+          name: color.name.trim(),
+          hex: color.hex,
+          dotImage: color.dotImage,
+          image: color.dotImage || color.images[0] || "",
+          images: color.images,
+          stock: storage.inStock && color.inStock ? color.stock : 0,
+          inStock: storage.inStock && color.inStock && color.stock > 0,
+        })),
+      };
+    });
+
+    return {
+      name: productName.trim(),
+      brand,
+      category,
+      description: descriptionHtml,
+      rating: rating ? Number(rating) : null,
+      ratingsCount: reviewCount ? Number(reviewCount) : null,
+      reviewsCount: reviewCount ? Number(reviewCount) : null,
+      reviewCount: reviewCount ? Number(reviewCount) : null,
+      price: firstSellingPrice,
+      originalPrice: firstOriginalPrice,
+      discount: calculateDiscount(firstOriginalPrice, firstSellingPrice),
+      stock: storages.reduce(
+        (sum, storage) =>
+          sum +
+          (storage.inStock
+            ? storage.colors.reduce(
+                (colorSum, color) =>
+                  colorSum + (color.inStock ? color.stock : 0),
+                0,
+              )
+            : 0),
+        0,
+      ),
+      images: Array.from(
+        new Set(
+          storages.flatMap((storage) =>
+            storage.colors.flatMap((color) => color.images),
+          ),
+        ),
+      ),
+      storageVariants: nestedStorageVariants,
+      colors: [],
+      colorVariants: [],
+      specs: editingProduct?.specs ?? undefined,
+      highlights: {
+        featureHighlights: highlights
+          .filter((item) => item.icon.trim() || item.text.trim())
+          .map((item) => ({
+            featureIcon: item.icon.trim(),
+            featureText: item.text.trim(),
+          })),
+        exchangeOffer: exchangeOffer.enabled
+          ? {
+              enabled: true,
+              title: exchangeOffer.title.trim() || "Exchange Offer",
+              details: exchangeOffer.details.trim(),
+            }
+          : { enabled: false, title: "", details: "" },
+      },
+      isFeatured:
+        isFeatured || productSections.mostPopular || productSections.flagship,
+      isWeeklyTrending: isWeeklyTrending || productSections.weeklyTrending,
+      isBestSeller: productSections.bestSelling,
+      isUsed: productSections.premiumUsed,
+      isNewArrival: false,
+      productSections: {
+        weeklyTrending: productSections.weeklyTrending,
+        mostPopular: productSections.mostPopular,
+        premiumUsed: productSections.premiumUsed,
+        bestSelling: productSections.bestSelling,
+        flagship: productSections.flagship,
+      },
+    };
+  };
 
   const buildVariantProducts = () => {
     const familyId = getFamilyId();
@@ -978,6 +1267,10 @@ export default function AdminAddProduct({
     return storages.flatMap((storage) =>
       storage.colors.map((color) => {
         const sellingPrice = Number(storage.sellingPrice);
+        const hasOriginalPrice = Boolean(
+          storage.originalPrice ||
+            (storage.applyDiscount && storage.comparativePrice),
+        );
         const originalPrice = Number(
           storage.applyDiscount && storage.comparativePrice
             ? storage.comparativePrice
@@ -994,9 +1287,9 @@ export default function AdminAddProduct({
           reviewsCount: reviewCount ? Number(reviewCount) : null,
           reviewCount: reviewCount ? Number(reviewCount) : null,
           price: sellingPrice,
-          originalPrice: storage.originalPrice ? originalPrice : null,
+          originalPrice: hasOriginalPrice ? originalPrice : null,
           discount: calculateDiscount(originalPrice, sellingPrice),
-          stock: storage.inStock && color.inStock ? 1 : 0,
+          stock: storage.inStock && color.inStock ? color.stock : 0,
           images: color.images,
           colors: [
             {
@@ -1020,6 +1313,7 @@ export default function AdminAddProduct({
           colorName: color.name.trim(),
           colorHex: color.hex,
           storageOption: storage.storage.trim(),
+          specs: editingProduct?.specs ?? undefined,
           highlights: {
             featureHighlights: highlights
               .filter((item) => item.icon.trim() || item.text.trim())
@@ -1027,6 +1321,13 @@ export default function AdminAddProduct({
                 featureIcon: item.icon.trim(),
                 featureText: item.text.trim(),
               })),
+            exchangeOffer: exchangeOffer.enabled
+              ? {
+                  enabled: true,
+                  title: exchangeOffer.title.trim() || "Exchange Offer",
+                  details: exchangeOffer.details.trim(),
+                }
+              : { enabled: false, title: "", details: "" },
           },
           exchangeOffer: exchangeOffer.enabled
             ? {
@@ -1035,7 +1336,10 @@ export default function AdminAddProduct({
                 details: exchangeOffer.details.trim(),
               }
             : { enabled: false, title: "", details: "" },
-          isFeatured: isFeatured || productSections.mostPopular || productSections.flagship,
+          isFeatured:
+            isFeatured ||
+            productSections.mostPopular ||
+            productSections.flagship,
           isWeeklyTrending: isWeeklyTrending || productSections.weeklyTrending,
           isBestSeller: productSections.bestSelling,
           isUsed: productSections.premiumUsed,
@@ -1052,80 +1356,166 @@ export default function AdminAddProduct({
     );
   };
 
+  const variantKey = (storage?: string, color?: string) =>
+    `${String(storage || "").trim().toLowerCase()}::${String(
+      color || "",
+    ).trim().toLowerCase()}`;
+
   const handleSubmit = async () => {
     if (!validate()) return;
 
     try {
       setSubmitting(true);
 
-      const productsToCreate = useVariantForm
-        ? buildVariantProducts()
+      const isLegacyFamilyEdit = Boolean(
+        editingProduct &&
+          !(
+            Array.isArray(editingProduct.storageVariants) &&
+            editingProduct.storageVariants.length > 0
+          ) &&
+          (editingProduct.familyId ||
+            editingProduct.storageOption ||
+            editingProduct.colorName),
+      );
+      const payloads = useVariantForm
+        ? isLegacyFamilyEdit
+          ? buildVariantProducts()
+          : [buildNestedProductPayload()]
         : [buildSingleProductPayload()];
 
-      if (productsToCreate.length === 0) {
+      if (payloads.length === 0) {
         toast.error("No products were generated");
         return;
       }
 
       if (editingProduct) {
-        const productsToUpdate = useVariantForm
-          ? buildVariantProducts()
-          : [buildSingleProductPayload()];
-
-        const currentVariant = productsToUpdate.find(
-          (payload) =>
-            payload.storageOption === editingProduct.storageOption &&
-            payload.colorName === editingProduct.colorName,
-        ) || productsToUpdate[0];
-
-        const mergedCurrent = { ...editingProduct, ...currentVariant };
-        await updateProduct(editingProduct.id, mergedCurrent as any);
-
-        const familyProducts = editingProduct.familyId
-          ? products.filter((p: any) => p.familyId === editingProduct.familyId)
-          : [editingProduct];
-
-        const otherPayloads = productsToUpdate.filter(
-          (payload) => payload !== currentVariant,
-        );
-
-        for (const payload of otherPayloads) {
-          const existingVariant = familyProducts.find(
-            (product) =>
-              product.id !== editingProduct.id &&
-              product.storageOption === payload.storageOption &&
-              product.colorName === payload.colorName,
+        if (!useVariantForm) {
+          const mergedCurrent = { ...editingProduct, ...payloads[0] };
+          await updateProduct(editingProduct.id, mergedCurrent as any);
+        } else if (isLegacyFamilyEdit) {
+          const familyId = getFamilyId();
+          const familyProducts = products.filter(
+            (p: any) => p.familyId === familyId,
           );
 
-          if (existingVariant) {
-            const merged = { ...existingVariant, ...payload };
-            await updateProduct(existingVariant.id, merged as any);
-          } else {
-            await createProduct(payload as any);
+          if (!familyProducts.some((p: any) => p.id === editingProduct.id)) {
+            familyProducts.push(editingProduct);
           }
+
+          const usedIds = new Set<string>();
+
+          // Keep the currently edited row and repurpose it for one of the
+          // submitted variants. This avoids deleting order history when a
+          // storage/color is renamed.
+          const originalKey = variantKey(
+            editingProduct.storageOption,
+            editingProduct.colorName,
+          );
+          const primaryPayload =
+            payloads.find(
+              (payload) =>
+                variantKey(payload.storageOption, payload.colorName) ===
+                originalKey,
+            ) || payloads[0];
+
+          await updateProduct(editingProduct.id, {
+            ...editingProduct,
+            ...primaryPayload,
+          } as any);
+          usedIds.add(editingProduct.id);
+
+          const remainingPayloads = payloads.filter(
+            (payload) => payload !== primaryPayload,
+          );
+
+          const colorKey = (value: any) =>
+            String(
+              value?.colorName ||
+                value?.colors?.[0]?.name ||
+                value?.colorVariants?.[0]?.name ||
+                "",
+            )
+              .trim()
+              .toLowerCase();
+          const storageKey = (value: any) =>
+            String(value?.storageOption || "")
+              .trim()
+              .toLowerCase();
+
+          const findExistingVariant = (payload: any) => {
+            const candidates = familyProducts.filter(
+              (product: any) =>
+                product.id !== editingProduct.id &&
+                !usedIds.has(product.id),
+            );
+
+            const exactMatch = candidates.find(
+              (product: any) =>
+                variantKey(product.storageOption, product.colorName) ===
+                variantKey(payload.storageOption, payload.colorName),
+            );
+            if (exactMatch) return exactMatch;
+
+            // A storage rename keeps the same colors, so reuse those rows.
+            const colorMatch = candidates.find(
+              (product: any) =>
+                colorKey(product) === colorKey(payload) &&
+                colorKey(payload) !== "",
+            );
+            if (colorMatch) return colorMatch;
+
+            const storageMatches = candidates.filter(
+              (product: any) =>
+                storageKey(product) === storageKey(payload) &&
+                storageKey(payload) !== "",
+            );
+            return storageMatches.length === 1 ? storageMatches[0] : null;
+          };
+
+          for (const payload of remainingPayloads) {
+            const existingVariant = findExistingVariant(payload);
+
+            if (existingVariant) {
+              await updateProduct(existingVariant.id, {
+                ...existingVariant,
+                ...payload,
+              } as any);
+              usedIds.add(existingVariant.id);
+            } else {
+              await createProduct(payload as any);
+            }
+          }
+
+          // Remove family rows that are no longer present in the form.
+          for (const familyProduct of familyProducts) {
+            if (usedIds.has(familyProduct.id)) continue;
+            await deleteProduct(familyProduct.id);
+          }
+        } else {
+          await updateProduct(editingProduct.id, {
+            ...editingProduct,
+            ...payloads[0],
+          } as any);
         }
 
         toast.success("Product updated successfully");
         if (onCancel) onCancel();
       } else {
-        for (const productData of productsToCreate) {
-          await createProduct(productData as any);
-        }
+        await createProduct(payloads[0] as any);
 
-        toast.success(
-          `${productsToCreate.length} product${productsToCreate.length === 1 ? "" : "s"} created successfully`,
-        );
+        toast.success("Product created successfully");
         navigate("/admin");
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to save product");
+      toast.error(
+        error instanceof Error ? error.message : "Failed to save product",
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
-  const formatINR = (value: number) =>
-    `₹${value.toLocaleString("en-IN")}`;
+  const formatINR = (value: number) => `₹${value.toLocaleString("en-IN")}`;
 
   return (
     <div className="min-h-screen bg-background py-8">
@@ -1201,23 +1591,68 @@ export default function AdminAddProduct({
                   <Label>Product Sections / Flags</Label>
                   <div className="flex flex-wrap gap-3 mt-2">
                     <label className="inline-flex items-center gap-2">
-                      <input type="checkbox" checked={productSections.weeklyTrending} onChange={(e)=>setProductSections(prev=>({...prev,weeklyTrending:e.target.checked}))} />
+                      <input
+                        type="checkbox"
+                        checked={productSections.weeklyTrending}
+                        onChange={(e) =>
+                          setProductSections((prev) => ({
+                            ...prev,
+                            weeklyTrending: e.target.checked,
+                          }))
+                        }
+                      />
                       <span className="text-sm">Weekly Trending Products</span>
                     </label>
                     <label className="inline-flex items-center gap-2">
-                      <input type="checkbox" checked={productSections.mostPopular} onChange={(e)=>setProductSections(prev=>({...prev,mostPopular:e.target.checked}))} />
+                      <input
+                        type="checkbox"
+                        checked={productSections.mostPopular}
+                        onChange={(e) =>
+                          setProductSections((prev) => ({
+                            ...prev,
+                            mostPopular: e.target.checked,
+                          }))
+                        }
+                      />
                       <span className="text-sm">Most Popular Products</span>
                     </label>
                     <label className="inline-flex items-center gap-2">
-                      <input type="checkbox" checked={productSections.premiumUsed} onChange={(e)=>setProductSections(prev=>({...prev,premiumUsed:e.target.checked}))} />
+                      <input
+                        type="checkbox"
+                        checked={productSections.premiumUsed}
+                        onChange={(e) =>
+                          setProductSections((prev) => ({
+                            ...prev,
+                            premiumUsed: e.target.checked,
+                          }))
+                        }
+                      />
                       <span className="text-sm">Premium Used Phones</span>
                     </label>
                     <label className="inline-flex items-center gap-2">
-                      <input type="checkbox" checked={productSections.bestSelling} onChange={(e)=>setProductSections(prev=>({...prev,bestSelling:e.target.checked}))} />
+                      <input
+                        type="checkbox"
+                        checked={productSections.bestSelling}
+                        onChange={(e) =>
+                          setProductSections((prev) => ({
+                            ...prev,
+                            bestSelling: e.target.checked,
+                          }))
+                        }
+                      />
                       <span className="text-sm">Best Selling Smartphones</span>
                     </label>
                     <label className="inline-flex items-center gap-2">
-                      <input type="checkbox" checked={productSections.flagship} onChange={(e)=>setProductSections(prev=>({...prev,flagship:e.target.checked}))} />
+                      <input
+                        type="checkbox"
+                        checked={productSections.flagship}
+                        onChange={(e) =>
+                          setProductSections((prev) => ({
+                            ...prev,
+                            flagship: e.target.checked,
+                          }))
+                        }
+                      />
                       <span className="text-sm">Flagship Smartphones</span>
                     </label>
                   </div>
@@ -1226,19 +1661,31 @@ export default function AdminAddProduct({
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-3">
                     <Label>{activeCategoryConfig.highlightLabel}</Label>
-                    <Button type="button" variant="outline" size="sm" onClick={addHighlight}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={addHighlight}
+                    >
                       <Plus className="w-4 h-4 mr-2" />
                       Add Highlight
                     </Button>
                   </div>
                   <div className="space-y-3">
                     {highlights.map((item) => (
-                      <div key={item.id} className="grid gap-3 sm:grid-cols-[180px_1fr_auto]">
+                      <div
+                        key={item.id}
+                        className="grid gap-3 sm:grid-cols-[180px_1fr_auto]"
+                      >
                         <div className="flex h-10 items-center gap-2 rounded-md border border-input bg-background px-3 text-sm text-muted-foreground">
                           <span className="grid h-6 w-6 place-items-center rounded-full bg-slate-100 text-slate-700">
-                            {highlightIconComponents[item.icon] || <Sparkles className="h-4 w-4" />}
+                            {highlightIconComponents[item.icon] || (
+                              <Sparkles className="h-4 w-4" />
+                            )}
                           </span>
-                          <span className="truncate">{item.icon || "Auto icon"}</span>
+                          <span className="truncate">
+                            {item.icon || "Auto icon"}
+                          </span>
                         </div>
                         <Input
                           value={item.text}
@@ -1368,9 +1815,13 @@ export default function AdminAddProduct({
                       contentEditable
                       suppressContentEditableWarning
                       onInput={() =>
-                        setDescriptionHtml(descriptionRef.current?.innerHTML || "")
+                        setDescriptionHtml(
+                          descriptionRef.current?.innerHTML || "",
+                        )
                       }
-                      data-placeholder={activeCategoryConfig.descriptionPlaceholder}
+                      data-placeholder={
+                        activeCategoryConfig.descriptionPlaceholder
+                      }
                       className="min-h-52 p-4 text-sm leading-6 outline-none empty:before:text-muted-foreground empty:before:content-[attr(data-placeholder)]"
                     />
                   </div>
@@ -1415,7 +1866,9 @@ export default function AdminAddProduct({
                       <Label className="flex items-center gap-3">
                         <Checkbox
                           checked={hasVariants}
-                          onCheckedChange={(checked) => setHasVariants(Boolean(checked))}
+                          onCheckedChange={(checked) =>
+                            setHasVariants(Boolean(checked))
+                          }
                         />
                         This product has variants
                       </Label>
@@ -1423,7 +1876,8 @@ export default function AdminAddProduct({
                   </div>
                 ) : (
                   <div className="rounded-lg border border-dashed border-border bg-secondary/30 p-3 text-sm text-muted-foreground">
-                    This category uses a simple product form. No storage variants are needed.
+                    This category uses a simple product form. No storage
+                    variants are needed.
                   </div>
                 )}
               </CardContent>
@@ -1443,7 +1897,11 @@ export default function AdminAddProduct({
                             Storage {storageIndex + 1}
                           </CardTitle>
                           <div className="flex gap-2">
-                            <Button type="button" size="sm" onClick={() => addColor(storage.id)}>
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => addColor(storage.id)}
+                            >
                               <Plus className="w-4 h-4 mr-2" /> Add Color
                             </Button>
                             <Button
@@ -1466,7 +1924,9 @@ export default function AdminAddProduct({
                             <Input
                               value={storage.storage}
                               onChange={(e) =>
-                                updateStorage(storage.id, { storage: e.target.value })
+                                updateStorage(storage.id, {
+                                  storage: e.target.value,
+                                })
                               }
                               placeholder="128GB"
                             />
@@ -1476,7 +1936,9 @@ export default function AdminAddProduct({
                               <Checkbox
                                 checked={storage.inStock}
                                 onCheckedChange={(checked) =>
-                                  updateStorage(storage.id, { inStock: Boolean(checked) })
+                                  updateStorage(storage.id, {
+                                    inStock: Boolean(checked),
+                                  })
                                 }
                               />
                               In Stock
@@ -1491,7 +1953,9 @@ export default function AdminAddProduct({
                               type="number"
                               value={storage.originalPrice}
                               onChange={(e) =>
-                                updateStorage(storage.id, { originalPrice: e.target.value })
+                                updateStorage(storage.id, {
+                                  originalPrice: e.target.value,
+                                })
                               }
                             />
                           </div>
@@ -1501,7 +1965,9 @@ export default function AdminAddProduct({
                               type="number"
                               value={storage.sellingPrice}
                               onChange={(e) =>
-                                updateStorage(storage.id, { sellingPrice: e.target.value })
+                                updateStorage(storage.id, {
+                                  sellingPrice: e.target.value,
+                                })
                               }
                             />
                           </div>
@@ -1511,7 +1977,9 @@ export default function AdminAddProduct({
                           <Checkbox
                             checked={storage.applyDiscount}
                             onCheckedChange={(checked) =>
-                              updateStorage(storage.id, { applyDiscount: Boolean(checked) })
+                              updateStorage(storage.id, {
+                                applyDiscount: Boolean(checked),
+                              })
                             }
                           />
                           Apply Discount
@@ -1554,7 +2022,9 @@ export default function AdminAddProduct({
                                   type="button"
                                   size="sm"
                                   variant="destructive"
-                                  onClick={() => deleteColor(storage.id, color.id)}
+                                  onClick={() =>
+                                    deleteColor(storage.id, color.id)
+                                  }
                                   disabled={storage.colors.length === 1}
                                 >
                                   <Trash2 className="w-4 h-4" />
@@ -1640,11 +2110,20 @@ export default function AdminAddProduct({
                                       key={`${image}-${index}`}
                                       draggable
                                       onDragStart={() =>
-                                        handleDragStart(storage.id, color.id, index)
+                                        handleDragStart(
+                                          storage.id,
+                                          color.id,
+                                          index,
+                                        )
                                       }
                                       onDragOver={(e) => e.preventDefault()}
                                       onDrop={(e) =>
-                                        handleDrop(e, storage.id, color.id, index)
+                                        handleDrop(
+                                          e,
+                                          storage.id,
+                                          color.id,
+                                          index,
+                                        )
                                       }
                                       className="relative aspect-square rounded-md border bg-white overflow-hidden"
                                     >
@@ -1659,7 +2138,8 @@ export default function AdminAddProduct({
                                         onClick={() =>
                                           updateColor(storage.id, color.id, {
                                             images: color.images.filter(
-                                              (_, itemIndex) => itemIndex !== index,
+                                              (_, itemIndex) =>
+                                                itemIndex !== index,
                                             ),
                                           })
                                         }
@@ -1678,24 +2158,49 @@ export default function AdminAddProduct({
                                       multiple
                                       className="hidden"
                                       onChange={(e) =>
-                                        addColorImages(storage.id, color.id, e.target.files)
+                                        addColorImages(
+                                          storage.id,
+                                          color.id,
+                                          e.target.files,
+                                        )
                                       }
                                     />
                                   </Label>
                                 </div>
                               </div>
 
-                              <Label className="flex items-center gap-3">
-                                <Checkbox
-                                  checked={color.inStock}
-                                  onCheckedChange={(checked) =>
-                                    updateColor(storage.id, color.id, {
-                                      inStock: Boolean(checked),
-                                    })
-                                  }
-                                />
-                                In Stock
-                              </Label>
+                              <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
+                                <div>
+                                  <Label>Stock Quantity</Label>
+                                  <Input
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    value={color.stock}
+                                    onChange={(e) => {
+                                      const stock = Math.max(
+                                        0,
+                                        Number.parseInt(e.target.value, 10) || 0,
+                                      );
+                                      updateColor(storage.id, color.id, {
+                                        stock,
+                                        inStock: stock > 0,
+                                      });
+                                    }}
+                                  />
+                                </div>
+                                <Label className="flex items-center gap-3">
+                                  <Checkbox
+                                    checked={color.inStock}
+                                    onCheckedChange={(checked) =>
+                                      updateColor(storage.id, color.id, {
+                                        inStock: Boolean(checked),
+                                      })
+                                    }
+                                  />
+                                  This color is available
+                                </Label>
+                              </div>
                             </div>
                           ))}
                         </div>
@@ -1721,7 +2226,9 @@ export default function AdminAddProduct({
                         type="number"
                         value={simpleOriginalPrice}
                         onChange={(e) => setSimpleOriginalPrice(e.target.value)}
-                        placeholder={activeCategoryConfig.originalPricePlaceholder}
+                        placeholder={
+                          activeCategoryConfig.originalPricePlaceholder
+                        }
                       />
                     </div>
                     <div>
@@ -1738,7 +2245,9 @@ export default function AdminAddProduct({
                   <Label className="flex items-center gap-3">
                     <Checkbox
                       checked={simpleInStock}
-                      onCheckedChange={(checked) => setSimpleInStock(Boolean(checked))}
+                      onCheckedChange={(checked) =>
+                        setSimpleInStock(Boolean(checked))
+                      }
                     />
                     In Stock
                   </Label>
@@ -1747,7 +2256,32 @@ export default function AdminAddProduct({
                     {simpleImages.map((image, index) => (
                       <div
                         key={`${image}-${index}`}
-                        className="relative aspect-square rounded-md border bg-white"
+                        draggable
+                        onDragStart={(event) => {
+                          event.dataTransfer.effectAllowed = "move";
+                          setSimpleDraggedIndex(index);
+                        }}
+                        onDragOver={(event) => event.preventDefault()}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          if (
+                            simpleDraggedIndex === null ||
+                            simpleDraggedIndex === index
+                          )
+                            return;
+                          setSimpleImages((previous) => {
+                            const reordered = [...previous];
+                            const [draggedImage] = reordered.splice(
+                              simpleDraggedIndex,
+                              1,
+                            );
+                            reordered.splice(index, 0, draggedImage);
+                            return reordered;
+                          });
+                          setSimpleDraggedIndex(null);
+                        }}
+                        onDragEnd={() => setSimpleDraggedIndex(null)}
+                        className="relative aspect-square cursor-grab rounded-md border bg-white active:cursor-grabbing"
                       >
                         <img
                           src={image}
@@ -1759,10 +2293,17 @@ export default function AdminAddProduct({
                           className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white"
                           onClick={() => {
                             if (editingProduct) {
-                              if (!confirm("Are you sure you want to delete this image?")) return;
+                              if (
+                                !confirm(
+                                  "Are you sure you want to delete this image?",
+                                )
+                              )
+                                return;
                             }
                             setSimpleImages((prev) =>
-                              prev.filter((_, itemIndex) => itemIndex !== index),
+                              prev.filter(
+                                (_, itemIndex) => itemIndex !== index,
+                              ),
                             );
                           }}
                         >
@@ -1785,7 +2326,8 @@ export default function AdminAddProduct({
                   </div>
 
                   <div className="rounded-md border border-dashed border-border bg-secondary/10 p-3 text-sm text-muted-foreground">
-                    Color variants are managed from the variant flow for this product type.
+                    Color variants are managed from the variant flow for this
+                    product type.
                   </div>
                 </CardContent>
               </Card>
@@ -1812,7 +2354,9 @@ export default function AdminAddProduct({
                 </div>
 
                 <div>
-                  <p className="font-semibold text-foreground">Storage Variants</p>
+                  <p className="font-semibold text-foreground">
+                    Storage Variants
+                  </p>
                   <div className="space-y-3">
                     {storages.map((storage) => (
                       <div
@@ -1832,9 +2376,7 @@ export default function AdminAddProduct({
                             ? `Selling: ${formatINR(Number(storage.sellingPrice))}`
                             : "Selling: —"}
                         </p>
-                        <p>
-                          {storage.inStock ? "In Stock" : "Out of Stock"}
-                        </p>
+                        <p>{storage.inStock ? "In Stock" : "Out of Stock"}</p>
                         <p className="mt-2 text-foreground">Colors:</p>
                         <div className="flex flex-wrap gap-2 mt-1">
                           {storage.colors.map((color) => (

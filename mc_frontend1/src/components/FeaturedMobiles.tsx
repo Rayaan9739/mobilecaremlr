@@ -6,21 +6,11 @@ import { useNavigate } from "react-router-dom";
 import { useCart } from "@/contexts/CartContext";
 import api from "@/lib/api";
 import { resolveProductImage, getProductFallbackImage } from "@/utils/productImage";
-import { getProductDetailPath } from "@/utils/productVariants";
-
-interface Product {
-  id: string;
-  name: string;
-  price: number;
-  originalPrice?: number;
-  discount?: number;
-  rating?: number;
-  ratingsCount?: number;
-  reviewCount?: number;
-  reviewsCount?: number;
-  image: string;
-  category?: string;
-}
+import {
+  getCustomerProductListings,
+  getProductDetailPath,
+} from "@/utils/productVariants";
+import type { Product } from "@/contexts/ProductContext";
 
 export function FeaturedMobiles() {
   const navigate = useNavigate();
@@ -31,8 +21,10 @@ export function FeaturedMobiles() {
   useEffect(() => {
     const fetchPhones = async () => {
       try {
-        const response = await api("/products?isFeatured=true&limit=8");
-        setPhones(response.products || []);
+        const response = await api<{ products: Product[] }>(
+          "/products?isFeatured=true&limit=8",
+        );
+        setPhones(getCustomerProductListings(response.products || []));
       } catch (error) {
         // Silently handle error
         setPhones([]);
@@ -107,6 +99,13 @@ export function FeaturedMobiles() {
     e.stopPropagation();
     addToCart({
       id: phone.id,
+      productId: phone.parentProductId || phone.id,
+      parentProductId: phone.parentProductId,
+      variantId: phone.variantId,
+      selectedStorageVariantId: phone.storageVariantId,
+      selectedColorVariantId: phone.colorVariantId,
+      selectedColor: phone.colorName,
+      selectedStorage: phone.storageOption,
       name: phone.name,
       price: phone.price,
       image: phone.image,

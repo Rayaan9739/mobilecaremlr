@@ -5,7 +5,11 @@ import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import api from "@/lib/api";
 import { resolveProductImage, getProductFallbackImage } from "@/utils/productImage";
-import { getProductDetailPath } from "@/utils/productVariants";
+import {
+  getCustomerProductListings,
+  getProductDetailPath,
+} from "@/utils/productVariants";
+import type { Product as CatalogProduct } from "@/contexts/ProductContext";
 
 interface Product {
   id: string;
@@ -32,10 +36,12 @@ export function WeeklyTrendingProducts() {
   useEffect(() => {
     const fetchTrendingProducts = async () => {
       try {
-        const response = (await api("/products?isWeeklyTrending=true&limit=10")) as { products: Product[] };
-        const inStock = (response.products || []).filter(
-          (p) => p.isWeeklyTrending === true && Number(p.stock || 0) > 0,
+        const response = await api<{ products: CatalogProduct[] }>(
+          "/products?isWeeklyTrending=true&limit=10",
         );
+        const inStock = getCustomerProductListings(response.products || []).filter(
+          (p) => p.isWeeklyTrending === true && Number(p.stock || 0) > 0,
+        ) as Product[];
         setProducts(inStock);
       } catch (error) {
         console.error("Failed to fetch weekly trending products:", error);
@@ -118,12 +124,12 @@ export function WeeklyTrendingProducts() {
                 {/* Image Area */}
                 <div className="relative w-full bg-white overflow-hidden shrink-0" style={{ paddingBottom: "75%" }}>
                   <div className="absolute inset-0 flex items-center justify-center p-1.5 sm:p-5">
-                    {product.discount && product.originalPrice && product.originalPrice > product.price && (
+                    {Boolean(product.discount) && product.originalPrice && product.originalPrice > product.price && (
                       <div className="absolute top-1 right-1 z-10 bg-red-500 text-white text-[8px] sm:text-[10px] font-bold px-1 sm:px-2 py-0.5 rounded-sm sm:rounded-full">
                         -{Math.round(product.discount)}%
                       </div>
                     )}
-                    {product.rating && (
+                    {Boolean(product.rating) && (
                       <div className="absolute bottom-1 left-1 z-10 bg-white/95 backdrop-blur text-foreground text-[8px] sm:text-[10px] font-bold px-1 sm:px-2 py-0.5 rounded-sm sm:rounded-full flex items-center gap-0.5 shadow-sm border border-neutral-100">
                         <Star className="w-2 h-2 sm:w-2.5 sm:h-2.5 fill-amber-400 text-amber-400" />
                         {product.rating}
@@ -147,7 +153,7 @@ export function WeeklyTrendingProducts() {
                       <span className="text-xs sm:text-base font-bold sm:font-black text-primary">
                         ₹{product.price.toLocaleString("en-IN")}
                       </span>
-                      {product.discount && product.originalPrice && product.originalPrice > product.price && (
+                      {Boolean(product.discount) && product.originalPrice && product.originalPrice > product.price && (
                         <span className="text-[9px] sm:text-xs text-muted-foreground line-through">
                           ₹{Math.round(product.originalPrice).toLocaleString("en-IN")}
                         </span>

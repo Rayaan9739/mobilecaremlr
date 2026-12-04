@@ -33,6 +33,7 @@ interface Address {
 
 interface CartProduct {
   id: string | number;
+  cartItemId?: string;
   productId?: string | number;
   name: string;
   price: number;
@@ -41,6 +42,8 @@ interface CartProduct {
   brand?: string;
   category?: string;
   variantId?: string;
+  selectedStorageVariantId?: string;
+  selectedColorVariantId?: string;
   selectedColor?: string;
   selectedStorage?: string;
 }
@@ -159,6 +162,8 @@ export default function Cart() {
         productId: String(product.productId || product.id),
         quantity,
         variantId: product.variantId || String(product.id),
+        storageVariantId: product.selectedStorageVariantId,
+        colorVariantId: product.selectedColorVariantId,
         color: product.selectedColor,
         storage: product.selectedStorage,
         price: product.price,
@@ -195,6 +200,8 @@ export default function Cart() {
             offerText: product.offerText,
             originalPrice: product.originalPrice,
             variantId: product.variantId || String(product.id),
+            storageVariantId: product.selectedStorageVariantId,
+            colorVariantId: product.selectedColorVariantId,
           }))
           .filter(Boolean);
         await api("/notifications/create", {
@@ -284,7 +291,7 @@ export default function Cart() {
               <div className="lg:col-span-2 space-y-4">
                 {cart.map(({ product, quantity }) => (
                   <Card
-                    key={product.id}
+                    key={product.cartItemId || product.id}
                     className="border border-border/50 bg-card rounded-2xl overflow-hidden shadow-soft"
                   >
                     <CardContent className="p-4 sm:p-6 flex gap-4">
@@ -323,7 +330,9 @@ export default function Cart() {
                             variant="ghost"
                             size="icon"
                             className="text-destructive hover:text-destructive cursor-pointer"
-                            onClick={() => removeFromCart(product.id)}
+                            onClick={() =>
+                              removeFromCart(product.cartItemId || product.id)
+                            }
                             aria-label="Remove item"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -336,7 +345,10 @@ export default function Cart() {
                               type="button"
                               className="w-9 h-9 rounded-full border border-border flex items-center justify-center hover:bg-accent cursor-pointer"
                               onClick={() =>
-                                updateQuantity(product.id, quantity - 1)
+                                updateQuantity(
+                                  product.cartItemId || product.id,
+                                  quantity - 1,
+                                )
                               }
                               aria-label="Decrease quantity"
                             >
@@ -349,7 +361,10 @@ export default function Cart() {
                               type="button"
                               className="w-9 h-9 rounded-full border border-border flex items-center justify-center hover:bg-accent cursor-pointer"
                               onClick={() =>
-                                updateQuantity(product.id, quantity + 1)
+                                updateQuantity(
+                                  product.cartItemId || product.id,
+                                  quantity + 1,
+                                )
                               }
                               aria-label="Increase quantity"
                             >
@@ -469,7 +484,7 @@ export default function Cart() {
               <h4 className="font-medium mb-2">Order Items:</h4>
               {cart.map(({ product, quantity }) => (
                 <div
-                  key={product.id}
+                  key={product.cartItemId || product.id}
                   className="flex justify-between text-sm text-gray-600"
                 >
                   <span>

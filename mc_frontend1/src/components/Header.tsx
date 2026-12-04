@@ -25,8 +25,15 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useRepairBooking } from "@/contexts/RepairBookingContext";
 import { useProducts, Product } from "@/contexts/ProductContext";
 import { COMPANY_LOGO_SRC } from "@/utils/companyLogo";
-import { resolveProductImage, getProductFallbackImage } from "@/utils/productImage";
-import { getProductDetailPath } from "@/utils/productVariants";
+import {
+  resolveProductImage,
+  getProductFallbackImage,
+} from "@/utils/productImage";
+import {
+  getCustomerProductListings,
+  getProductDetailPath,
+} from "@/utils/productVariants";
+import { searchProductsWithFallback } from "@/utils/productSearch";
 
 const navItems = [
   { name: "Home", href: "/" },
@@ -60,11 +67,17 @@ export function Header() {
   // Close account dropdown on outside click
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
-      if (accountRef.current && !accountRef.current.contains(e.target as Node)) {
+      if (
+        accountRef.current &&
+        !accountRef.current.contains(e.target as Node)
+      ) {
         setAccountHover(false);
       }
       // Close search dropdown when clicking outside search container
-      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
+      if (
+        searchContainerRef.current &&
+        !searchContainerRef.current.contains(e.target as Node)
+      ) {
         setShowDropdown(false);
       }
     };
@@ -104,19 +117,10 @@ export function Header() {
 
     setSearchLoading(true);
     const timer = setTimeout(() => {
-      const q = trimmed.toLowerCase();
-      const matched = products
-        .filter((p) => {
-          const haystack = [
-            p.name,
-            p.brand,
-            p.category,
-            p.colorName,
-            p.storageOption,
-          ].join(" ").toLowerCase();
-          return haystack.includes(q);
-        })
-        .slice(0, 7);
+      const matched = searchProductsWithFallback(
+        getCustomerProductListings(products),
+        trimmed,
+      ).slice(0, 7);
       setSearchResults(matched);
       setShowDropdown(true);
       setSearchLoading(false);
@@ -142,11 +146,36 @@ export function Header() {
   };
 
   const accountMenuItems = [
-    { icon: Package, label: "Orders", subtitle: "Track your orders", path: "/account/orders" },
-    { icon: UserCircle, label: "Personal Details", subtitle: "Name, Email, Phone Number", path: "/account/profile" },
-    { icon: MapPinIcon, label: "Saved Address", subtitle: "Manage addresses", path: "/account/addresses" },
-    { icon: HelpCircle, label: "Help and Support", subtitle: "Get assistance", path: "/account/support" },
-    { icon: LogOut, label: "Log Out", subtitle: "Sign out of account", path: "/logout" },
+    {
+      icon: Package,
+      label: "Orders",
+      subtitle: "Track your orders",
+      path: "/account/orders",
+    },
+    {
+      icon: UserCircle,
+      label: "Personal Details",
+      subtitle: "Name, Email, Phone Number",
+      path: "/account/profile",
+    },
+    {
+      icon: MapPinIcon,
+      label: "Saved Address",
+      subtitle: "Manage addresses",
+      path: "/account/addresses",
+    },
+    {
+      icon: HelpCircle,
+      label: "Help and Support",
+      subtitle: "Get assistance",
+      path: "/account/support",
+    },
+    {
+      icon: LogOut,
+      label: "Log Out",
+      subtitle: "Sign out of account",
+      path: "/logout",
+    },
   ];
 
   const renderSearchDropdown = () => (
@@ -161,7 +190,11 @@ export function Header() {
         >
           {searchResults.length === 0 ? (
             <div className="px-4 py-5 text-center text-muted-foreground text-xs md:text-sm">
-              No products found for &ldquo;<span className="font-semibold text-foreground">{searchQuery}</span>&rdquo;
+              No products found for &ldquo;
+              <span className="font-semibold text-foreground">
+                {searchQuery}
+              </span>
+              &rdquo;
             </div>
           ) : (
             <>
@@ -181,7 +214,9 @@ export function Header() {
                         src={resolveProductImage(product)}
                         alt={product.name}
                         className="w-full h-full object-contain p-1"
-                        onError={(e) => { e.currentTarget.src = getProductFallbackImage(); }}
+                        onError={(e) => {
+                          e.currentTarget.src = getProductFallbackImage();
+                        }}
                       />
                     </div>
                     <div className="flex-1 min-w-0">
@@ -190,7 +225,12 @@ export function Header() {
                       </p>
                       <p className="text-[10px] md:text-xs text-muted-foreground">
                         {product.category && (
-                          <span className="capitalize">{String(product.category).toLowerCase().replace(/_/g, " ")} &bull; </span>
+                          <span className="capitalize">
+                            {String(product.category)
+                              .toLowerCase()
+                              .replace(/_/g, " ")}{" "}
+                            &bull;{" "}
+                          </span>
                         )}
                         <span className="font-bold text-primary">
                           ₹{Number(product.price || 0).toLocaleString("en-IN")}
@@ -204,7 +244,9 @@ export function Header() {
               <button
                 type="button"
                 onClick={() => {
-                  navigate(`/products?search=${encodeURIComponent(searchQuery.trim())}`);
+                  navigate(
+                    `/products?search=${encodeURIComponent(searchQuery.trim())}`,
+                  );
                   setShowDropdown(false);
                 }}
                 className="w-full px-4 py-3 text-xs md:text-sm font-semibold text-primary hover:bg-primary hover:text-white transition-colors text-center border-t border-gray-100"
@@ -226,18 +268,36 @@ export function Header() {
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
             <span className="flex min-w-0 items-center gap-1 text-muted-foreground sm:gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
-              <span className="text-[10px] font-medium sm:hidden">Kodialbail</span>
-              <span className="hidden sm:inline font-medium">Kodialbail, Mangaluru</span>
+              <span className="text-[10px] font-medium sm:hidden">
+                Kodialbail
+              </span>
+              <span className="hidden sm:inline font-medium">
+                Kodialbail, Mangaluru
+              </span>
             </span>
             <span className="flex min-w-0 items-center gap-1 text-muted-foreground sm:gap-1.5">
               <Clock className="w-3.5 h-3.5 text-primary shrink-0" />
-              <span className="whitespace-nowrap text-[10px] font-medium sm:hidden">9 AM – 8:30 PM</span>
-              <span className="hidden sm:inline font-medium">Mon – Sat: 9:00 AM – 8:30 PM</span>
+              <span className="whitespace-nowrap text-[10px] font-medium sm:hidden">
+                9 AM – 8:30 PM
+              </span>
+              <span className="hidden sm:inline font-medium">
+                Mon – Sat: 9:00 AM – 8:30 PM
+              </span>
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-4 text-[10px] text-muted-foreground sm:text-xs">
-            <Link to="/faq" className="hover:text-primary transition-colors font-medium hidden sm:inline">FAQ</Link>
-            <Link to="/contact" className="hover:text-primary transition-colors font-medium hidden sm:inline">Support</Link>
+            <Link
+              to="/faq"
+              className="hover:text-primary transition-colors font-medium hidden sm:inline"
+            >
+              FAQ
+            </Link>
+            <Link
+              to="/contact"
+              className="hover:text-primary transition-colors font-medium hidden sm:inline"
+            >
+              Support
+            </Link>
             {!loading && isAuthenticated ? (
               <div className="relative" ref={accountRef}>
                 <div
@@ -264,7 +324,10 @@ export function Header() {
                         <button
                           key={item.path}
                           onClick={() => {
-                            if (item.path === "/logout") { logout(); return; }
+                            if (item.path === "/logout") {
+                              logout();
+                              return;
+                            }
                             setAccountHover(false);
                             navigate(item.path);
                           }}
@@ -272,8 +335,12 @@ export function Header() {
                         >
                           <item.icon className="w-4 h-4 text-primary" />
                           <div>
-                            <div className="font-semibold text-sm">{item.label}</div>
-                            <div className="text-xs text-muted-foreground">{item.subtitle}</div>
+                            <div className="font-semibold text-sm">
+                              {item.label}
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {item.subtitle}
+                            </div>
                           </div>
                         </button>
                       ))}
@@ -283,7 +350,10 @@ export function Header() {
               </div>
             ) : (
               !loading && (
-                <Link to="/auth" className="hover:text-primary transition-colors font-medium">
+                <Link
+                  to="/auth"
+                  className="hover:text-primary transition-colors font-medium"
+                >
                   Login / Sign Up
                 </Link>
               )
@@ -294,11 +364,21 @@ export function Header() {
 
       {/* ── Row 2: Logo + Search + Icons ── */}
       <div className="bg-white border-b border-border py-2.5 md:py-3">
-        <div className="container mx-auto px-3 sm:px-4" ref={searchContainerRef}>
+        <div
+          className="container mx-auto px-3 sm:px-4"
+          ref={searchContainerRef}
+        >
           <div className="flex items-center gap-4">
             {/* Logo */}
-            <Link to="/" className="flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
-              <img src="/logo.jpg" alt="Mobile Care Logo" className="w-8 h-8 sm:w-9 sm:h-9 aspect-square object-contain rounded-xl" />
+            <Link
+              to="/"
+              className="flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0"
+            >
+              <img
+                src="/logo.jpg"
+                alt="Mobile Care Logo"
+                className="w-8 h-8 sm:w-9 sm:h-9 aspect-square object-contain rounded-xl"
+              />
               <span className="text-sm sm:text-xl font-bold text-foreground leading-none whitespace-nowrap">
                 Mobile <span className="text-red-600">Care</span>
               </span>
@@ -327,7 +407,11 @@ export function Header() {
                     type="submit"
                     className="px-6 py-2.5 btn-gradient text-white text-sm font-semibold hover:opacity-90 transition-opacity shrink-0"
                   >
-                    {searchLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Search"}
+                    {searchLoading ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      "Search"
+                    )}
                   </button>
                 </div>
               </form>
@@ -344,7 +428,11 @@ export function Header() {
                   >
                     {searchResults.length === 0 ? (
                       <div className="px-5 py-6 text-center text-muted-foreground text-sm">
-                        No products found for &ldquo;<span className="font-semibold text-foreground">{searchQuery}</span>&rdquo;
+                        No products found for &ldquo;
+                        <span className="font-semibold text-foreground">
+                          {searchQuery}
+                        </span>
+                        &rdquo;
                       </div>
                     ) : (
                       <>
@@ -365,7 +453,10 @@ export function Header() {
                                   src={resolveProductImage(product)}
                                   alt={product.name}
                                   className="w-full h-full object-contain p-1"
-                                  onError={(e) => { e.currentTarget.src = getProductFallbackImage(); }}
+                                  onError={(e) => {
+                                    e.currentTarget.src =
+                                      getProductFallbackImage();
+                                  }}
                                 />
                               </div>
                               {/* Details */}
@@ -375,10 +466,18 @@ export function Header() {
                                 </p>
                                 <p className="text-xs text-muted-foreground">
                                   {product.category && (
-                                    <span className="capitalize">{String(product.category).toLowerCase().replace(/_/g, " ")} &bull; </span>
+                                    <span className="capitalize">
+                                      {String(product.category)
+                                        .toLowerCase()
+                                        .replace(/_/g, " ")}{" "}
+                                      &bull;{" "}
+                                    </span>
                                   )}
                                   <span className="font-bold text-primary">
-                                    ₹{Number(product.price || 0).toLocaleString("en-IN")}
+                                    ₹
+                                    {Number(product.price || 0).toLocaleString(
+                                      "en-IN",
+                                    )}
                                   </span>
                                 </p>
                               </div>
@@ -390,12 +489,15 @@ export function Header() {
                         <button
                           type="button"
                           onClick={() => {
-                            navigate(`/products?search=${encodeURIComponent(searchQuery.trim())}`);
+                            navigate(
+                              `/products?search=${encodeURIComponent(searchQuery.trim())}`,
+                            );
                             setShowDropdown(false);
                           }}
                           className="w-full px-4 py-3 text-sm font-semibold text-primary hover:bg-primary hover:text-white transition-colors text-center border-t border-gray-100"
                         >
-                          View all results for &ldquo;{searchQuery}&rdquo; &rarr;
+                          View all results for &ldquo;{searchQuery}&rdquo;
+                          &rarr;
                         </button>
                       </>
                     )}
@@ -443,7 +545,11 @@ export function Header() {
                 className="p-2 text-foreground lg:hidden"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               >
-                {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+                {mobileMenuOpen ? (
+                  <X className="w-5 h-5" />
+                ) : (
+                  <Menu className="w-5 h-5" />
+                )}
               </button>
             </div>
           </div>
@@ -461,7 +567,10 @@ export function Header() {
                 placeholder="Search mobiles, accessories..."
                 className="min-w-0 flex-1 px-4 py-2 text-xs text-foreground bg-white outline-none placeholder:text-muted-foreground/70"
               />
-              <button type="submit" className="px-4 py-2 btn-gradient text-white">
+              <button
+                type="submit"
+                className="px-4 py-2 btn-gradient text-white"
+              >
                 <Search className="w-4 h-4" />
               </button>
             </div>
@@ -488,16 +597,22 @@ export function Header() {
               </Link>
             ))}
             <div className="ml-auto hidden items-center gap-6 text-white/80 text-sm lg:flex">
-              <button
-                onClick={() => openModal()}
+              <Link
+                to="/offers"
                 className="flex items-center gap-1.5 hover:text-white transition-colors font-semibold"
               >
                 🔥 Hot Deals
-              </button>
-              <Link to="/services" className="hover:text-white transition-colors">
+              </Link>
+              <Link
+                to="/services"
+                className="hover:text-white transition-colors"
+              >
                 Book Repair
               </Link>
-              <Link to="/contact" className="hover:text-white transition-colors">
+              <Link
+                to="/contact"
+                className="hover:text-white transition-colors"
+              >
                 Store Locator
               </Link>
             </div>
@@ -531,7 +646,10 @@ export function Header() {
               ))}
               <div className="pt-3 border-t border-border">
                 <Button
-                  onClick={() => { openModal(); setMobileMenuOpen(false); }}
+                  onClick={() => {
+                    openModal();
+                    setMobileMenuOpen(false);
+                  }}
                   className="w-full btn-gradient text-white rounded-full"
                 >
                   <Wrench className="w-4 h-4 mr-2" />

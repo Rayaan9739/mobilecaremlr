@@ -7,6 +7,8 @@ import {
 } from "react-router-dom";
 import {
   matchesCategory,
+  isPhoneCategory,
+  normalizeCategoryValue,
   SPECIAL_CATEGORY_TITLES,
 } from "@/utils/categoryUtils";
 import { motion } from "framer-motion";
@@ -28,8 +30,16 @@ import {
 import { ProductListHeader } from "@/components/ProductListHeader";
 import { FilterPanel } from "@/components/filtering/FilterPanel";
 import { extractFilterOptions, filterProducts } from "@/utils/filterUtils";
-import { getProductGroupDetailPath, groupProductsByName } from "@/utils/productVariants";
-import { resolveProductImage, getProductFallbackImage } from "@/utils/productImage";
+import {
+  getCustomerProductListings,
+  getProductGroupDetailPath,
+  groupProductsByName,
+} from "@/utils/productVariants";
+import {
+  resolveProductImage,
+  getProductFallbackImage,
+} from "@/utils/productImage";
+import { searchProductsWithFallback } from "@/utils/productSearch";
 
 interface ProductsApiResponse {
   products: Product[];
@@ -63,15 +73,6 @@ const getBudgetTitle = (minPrice: number, maxPrice: number) => {
   if (minPrice >= 70000) return "Premium Phones Above ₹70,000";
   return "Phones";
 };
-
-const normalizeCategoryValue = (value?: string) =>
-  value
-    ? value
-        .toString()
-        .trim()
-        .toLowerCase()
-        .replaceAll(/[\s-]+/g, "_")
-    : "";
 
 export default function Products() {
   const [searchParams] = useSearchParams();
@@ -121,7 +122,9 @@ export default function Products() {
   // Use activeContext for page title, but override with "All Products" if manual filters applied
   const pageTitle = urlSearchQuery
     ? `Search results for "${urlSearchQuery}"`
-    : hasManualFilters ? "All Products" : activeContext.label;
+    : hasManualFilters
+      ? "All Products"
+      : activeContext.label;
 
   // Extract filter options dynamically
   const filterOptions = extractFilterOptions(globalProducts);
@@ -227,11 +230,12 @@ export default function Products() {
 
     // Check if we're on the used-phones route or have category in URL
     const urlCategory = searchParams.get("category");
-    const isUsedPhonesRoute = urlCategory === "used_phones";
+    const normalizedUrlCategory = normalizeCategoryValue(urlCategory);
+    const isUsedPhonesRoute = normalizedUrlCategory === "used_phones";
 
     // Apply URL category filtering
-    if (urlCategory && urlCategory !== "all") {
-      const normalizedCategory = urlCategory.toUpperCase();
+    if (normalizedUrlCategory && normalizedUrlCategory !== "all") {
+      const normalizedCategory = normalizedUrlCategory.toUpperCase();
 
       if (isUsedPhonesRoute) {
         // Special handling for used phones
@@ -248,19 +252,15 @@ export default function Products() {
       } else if (normalizedCategory === "ACCESSORIES") {
         // Accessories: exclude MOBILE and USED_PHONES
         baseProducts = baseProducts.filter((p) => {
-          const category = p.category?.toUpperCase();
           return (
-            category !== "MOBILE" &&
-            category !== "USED_PHONE" &&
-            category !== "USED-PHONE" &&
-            category !== "USED_PHONES" &&
+            !isPhoneCategory(p.category) &&
             p.condition?.toLowerCase() !== "used"
           );
         });
       } else {
         // Regular category matching
         baseProducts = baseProducts.filter((p) => {
-          return p.category?.toUpperCase() === normalizedCategory;
+          return normalizeCategoryValue(p.category) === normalizedUrlCategory;
         });
       }
     }
@@ -299,13 +299,19 @@ export default function Products() {
     }
 
     // Apply URL-based category filtering if exists and isn't 'all'
-    if (category && category !== "all" && normalizeCategoryValue(category) !== "accessories") {
+    if (
+      category &&
+      category !== "all" &&
+      normalizeCategoryValue(category) !== "accessories"
+    ) {
       baseProducts = baseProducts.filter((p) => {
         const productCategory = normalizeCategoryValue(p.category);
         const targetCategory = normalizeCategoryValue(category);
         return productCategory === targetCategory;
       });
     }
+
+    baseProducts = getCustomerProductListings(baseProducts);
 
     // Apply URL-based price filtering if exists
     if (minPriceNum !== null || maxPriceNum !== null) {
@@ -321,31 +327,7 @@ export default function Products() {
     let result = filterProducts(baseProducts, filters);
 
     // Apply search query
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase();
-      result = result.filter((product) =>
-        [
-          product.name,
-          product.brand,
-          product.category,
-          product.colorName,
-          product.storageOption,
-          ...(product.colorVariants || []).map((color) =>
-            [
-              color.name,
-              color.hex,
-              color.dotImage,
-              ...(color.storageVariants || []).map((storage) =>
-                [storage.storage, storage.price, storage.originalPrice].join(" "),
-              ),
-            ].join(" "),
-          ),
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(query),
-      );
-    }
+    if (searchQuery) result = searchProductsWithFallback(result, searchQuery);
 
     return result;
   }, [
@@ -357,13 +339,17 @@ export default function Products() {
   ]);
 
   const groupedProducts = useMemo(() => {
-    const grouped = groupProductsByName(filteredProducts);
+    let listings = filteredProducts;
+    if (searchQuery) {
+      listings = searchProductsWithFallback(listings, searchQuery);
+    }
+    const grouped = groupProductsByName(listings);
     return grouped.sort((a, b) => {
       if (sortBy === "price-low") return a.minPrice - b.minPrice;
       if (sortBy === "price-high") return b.minPrice - a.minPrice;
       return 0;
     });
-  }, [filteredProducts, sortBy]);
+  }, [filteredProducts, searchQuery, sortBy]);
 
   const handleAddToCart = (product: Product) => {
     addToCart({
@@ -470,13 +456,18 @@ export default function Products() {
                     className="w-full h-full flex flex-col bg-white rounded-lg sm:rounded-2xl border border-gray-200 hover:border-primary hover:shadow-lg transition-all duration-300 overflow-hidden group text-left cursor-pointer"
                   >
                     {/* Image Area */}
-                    <div className="relative w-full bg-white overflow-hidden shrink-0" style={{ paddingBottom: "75%" }}>
+                    <div
+                      className="relative w-full bg-white overflow-hidden shrink-0"
+                      style={{ paddingBottom: "75%" }}
+                    >
                       <div className="absolute inset-0 flex items-center justify-center p-1.5 sm:p-5">
-                        {product.discount && product.originalPrice && product.originalPrice > product.minPrice && (
-                          <div className="absolute top-1 right-1 z-30 bg-red-500 text-white text-[8px] sm:text-[10px] font-bold px-1 sm:px-2 py-0.5 rounded-sm sm:rounded-full">
-                            -{Math.round(product.discount)}%
-                          </div>
-                        )}
+                        {Boolean(product.discount) &&
+                          product.originalPrice &&
+                          product.originalPrice > product.minPrice && (
+                            <div className="absolute top-1 right-1 z-30 bg-red-500 text-white text-[8px] sm:text-[10px] font-bold px-1 sm:px-2 py-0.5 rounded-sm sm:rounded-full">
+                              -{Math.round(product.discount)}%
+                            </div>
+                          )}
                         {product.rating ? (
                           <div className="absolute bottom-1 left-1 z-30 bg-white/95 backdrop-blur text-foreground text-[8px] sm:text-[10px] font-bold px-1 sm:px-2 py-0.5 rounded-sm sm:rounded-full flex items-center gap-0.5 shadow-sm border border-neutral-100">
                             <Star className="w-2 h-2 sm:w-2.5 sm:h-2.5 fill-amber-400 text-amber-400" />
@@ -504,11 +495,14 @@ export default function Products() {
                           <span className="text-primary font-bold sm:font-black text-[10px] sm:text-base">
                             ₹{product.minPrice.toLocaleString()}
                           </span>
-                          {product.discount &&
+                          {Boolean(product.discount) &&
                             product.originalPrice &&
                             product.originalPrice > product.minPrice && (
                               <span className="text-muted-foreground text-[8px] sm:text-xs line-through">
-                                ₹{Math.round(product.originalPrice).toLocaleString("en-IN")}
+                                ₹
+                                {Math.round(
+                                  product.originalPrice,
+                                ).toLocaleString("en-IN")}
                               </span>
                             )}
                         </div>

@@ -102,6 +102,8 @@ const orderSchema = Joi.object({
         productId: Joi.string().required(),
         quantity: Joi.number().integer().positive().required(),
         variantId: Joi.string().optional(),
+        storageVariantId: Joi.string().optional(),
+        colorVariantId: Joi.string().optional(),
         color: Joi.string().allow("").optional(),
         storage: Joi.string().allow("").optional(),
         price: Joi.number().positive().optional(),

@@ -4,7 +4,10 @@ import { useProducts } from "@/contexts/ProductContext";
 import { Star, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
-import { getProductDetailPath } from "@/utils/productVariants";
+import {
+  getCustomerProductListings,
+  getProductDetailPath,
+} from "@/utils/productVariants";
 
 export const UsedPhones = () => {
   const { products, incrementSales } = useProducts();
@@ -22,7 +25,7 @@ export const UsedPhones = () => {
   }, []);
 
   // Filter demo phones by category name containing DEMO
-  const sortedUsedPhones = [...products]
+  const sortedUsedPhones = getCustomerProductListings(products)
     .filter((product) => {
       const category = product.category?.toUpperCase().replace(/[\s-]+/g, '_');
       return category && category.includes("DEMO");
@@ -98,7 +101,7 @@ export const UsedPhones = () => {
                   className="bg-card rounded-2xl overflow-hidden shadow-sm hover:shadow-elevated transition-all p-2 sm:p-3 cursor-pointer border border-border/50 flex flex-col w-full h-full"
                 >
                   <div className="w-full aspect-square rounded-xl overflow-hidden relative bg-secondary/30">
-                    {product.discount && product.originalPrice && product.originalPrice > product.price && (
+                    {Boolean(product.discount) && product.originalPrice && product.originalPrice > product.price && (
                       <div className="absolute top-2 right-2 z-30 bg-emerald-600/90 text-white text-[9px] sm:text-xs font-bold px-1.5 sm:px-2 py-0.5 rounded">
                         {Math.round((product.discount))}% OFF
                       </div>
@@ -132,7 +135,7 @@ export const UsedPhones = () => {
                     </div>
                     <div className="flex flex-col gap-0.5 sm:gap-1">
                       <div className="flex items-center gap-1 sm:gap-2">
-                        {product.discount &&
+                        {Boolean(product.discount) &&
                           product.originalPrice &&
                           product.originalPrice > product.price && (
                             <span className="text-xs sm:text-sm text-muted-foreground line-through">

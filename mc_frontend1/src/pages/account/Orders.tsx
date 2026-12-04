@@ -18,6 +18,12 @@ type OrderItem = {
   id: string;
   quantity: number;
   price: number;
+  variantId?: string | null;
+  storageVariantId?: string | null;
+  colorVariantId?: string | null;
+  storage?: string | null;
+  color?: string | null;
+  variantImage?: string | null;
   product: Product;
 };
 
@@ -68,10 +74,14 @@ const formatDate = (iso: string) => {
 
 const formatCurrency = (value: number) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
 
-const buildVariantLabel = (product: Product) => {
+const buildVariantLabel = (product: Product, item?: OrderItem) => {
   const pieces = [
-    product.storageOption ? `Storage: ${product.storageOption}` : "",
-    product.colorName ? `Color: ${product.colorName}` : "",
+    item?.storage || product.storageOption
+      ? `Storage: ${item?.storage || product.storageOption}`
+      : "",
+    item?.color || product.colorName
+      ? `Color: ${item?.color || product.colorName}`
+      : "",
   ].filter(Boolean);
   return pieces.length > 0 ? pieces.join(" • ") : "Default variant";
 };
@@ -176,7 +186,7 @@ export default function AccountOrders() {
                   <div className="text-sm font-semibold text-gray-900">Ordered Products</div>
                   {order.items.map((item, index) => {
                     const product = item.product;
-                    const thumbnail = product?.images?.[0];
+                    const thumbnail = item.variantImage || product?.images?.[0];
                     const itemTotal = Number(item.price || 0) * Number(item.quantity || 0);
 
                     return (
@@ -208,7 +218,10 @@ export default function AccountOrders() {
                           </div>
 
                           <div className="mt-1 text-sm text-gray-600 space-y-1">
-                            <div>{buildVariantLabel(product)}</div>
+                            <div>{buildVariantLabel(product, item)}</div>
+                            {item.variantId ? (
+                              <div>Variant ID: {item.variantId}</div>
+                            ) : null}
                             <div>Quantity: {item.quantity}</div>
                             <div>Individual Item Price: {formatCurrency(item.price)}</div>
                             <div>Line Total: {formatCurrency(itemTotal)}</div>

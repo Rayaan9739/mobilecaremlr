@@ -15,6 +15,90 @@ export interface ProductVariant {
   product: Product;
 }
 
+export const getStorageColorVariantId = (
+  storageId: string,
+  colorId: string,
+) => `${storageId}::${colorId}`;
+
+export const getCustomerProductListings = (products: Product[]): Product[] =>
+  products.flatMap((product) => {
+    const storages = Array.isArray(product.storageVariants)
+      ? product.storageVariants
+      : [];
+    if (storages.length === 0) return [product];
+
+    return storages.flatMap((storage, storageIndex) => {
+      const storageId = String(storage.id || `storage-${storageIndex}`);
+      const colors = Array.isArray(storage.colorVariants)
+        ? storage.colorVariants
+        : Array.isArray(storage.colors)
+          ? storage.colors
+          : [];
+
+      return colors.map((color, colorIndex) => {
+        const colorId = String(color.id || `color-${colorIndex}`);
+        const images = cleanImages(color.images);
+        const variantId =
+          color.variantId || getStorageColorVariantId(storageId, colorId);
+        const colorStock =
+          color.stock !== undefined && color.stock !== null
+            ? Number(color.stock)
+            : undefined;
+        const storageStock =
+          storage.stock !== undefined && storage.stock !== null
+            ? Number(storage.stock)
+            : undefined;
+        const stock =
+          storage.inStock === false || color.inStock === false
+            ? 0
+            : Number.isFinite(colorStock)
+              ? colorStock
+              : Number.isFinite(storageStock)
+                ? storageStock
+                : Number(product.stock) || 0;
+        const price = Number(
+          storage.sellingPrice ??
+            storage.price ??
+            color.price ??
+            color.sellingPrice ??
+            product.price,
+        );
+        const originalPrice = Number(
+          storage.originalPrice ?? color.originalPrice ?? product.originalPrice,
+        );
+
+        return {
+          ...product,
+          id: variantId,
+          parentProductId: product.id,
+          variantId,
+          storageVariantId: storageId,
+          colorVariantId: colorId,
+          name: [product.name, storage.storage, color.name]
+            .filter(Boolean)
+            .join(" "),
+          storageOption: storage.storage,
+          colorName: color.name,
+          colorHex: color.hex,
+          price: Number.isFinite(price) && price > 0 ? price : product.price,
+          originalPrice:
+            Number.isFinite(originalPrice) && originalPrice > 0
+              ? originalPrice
+              : undefined,
+          discount:
+            storage.discount ?? color.discount ?? product.discount,
+          stock,
+          status: stock > 0 ? "In Stock" : "Out of Stock",
+          image: images[0] || color.image || product.image || "",
+          images,
+          storageVariants: [],
+          colors: [],
+          colorVariants: [],
+        };
+      });
+    });
+  });
+
 export interface ProductGroup {
   groupId: string;
   familyId?: string;
@@ -54,15 +138,6 @@ const KNOWN_COLORS = [
   "orange",
   "brown",
 ];
-
-const normalizeKey = (value: string) =>
-  value
-    .toLowerCase()
-    .replace(/\([^)]*\)/g, "")
-    .replace(/\b\d+\s*gb\b/gi, "")
-    .replace(/\b(rom|ram|storage)\b/gi, "")
-    .replace(/\s+/g, " ")
-    .trim();
 
 const titleCase = (value: string) =>
   value
@@ -250,18 +325,7 @@ const buildGroup = (items: Product[]): ProductGroup => {
 };
 
 export const groupProductsByName = (products: Product[]): ProductGroup[] => {
-  const groups = new Map<string, Product[]>();
-
-  products.forEach((product) => {
-    const key = product.familyId?.trim()
-      ? `family:${product.familyId}`
-      : `${normalizeKey(product.name)}|${product.brand.toLowerCase()}|${product.category.toLowerCase()}`;
-    const existing = groups.get(key) || [];
-    existing.push(product);
-    groups.set(key, existing);
-  });
-
-  return Array.from(groups.values()).map(buildGroup);
+  return getCustomerProductListings(products).map((listing) => buildGroup([listing]));
 };
 
 export const pickVariant = (
@@ -292,8 +356,15 @@ export const getProductDetailType = (category?: string | null) =>
     ? "new"
     : "accessory";
 
-export const getProductDetailPath = (product: Pick<Product, "id" | "category">) =>
-  `/product/${getProductDetailType(product.category)}/${product.id}`;
+export const getProductDetailPath = (
+  product: Pick<Product, "id" | "category"> &
+    Partial<Pick<Product, "parentProductId" | "variantId">>,
+) =>
+  `/product/${getProductDetailType(product.category)}/${product.parentProductId || product.id}${
+    product.variantId
+      ? `?variant=${encodeURIComponent(product.variantId)}`
+      : ""
+  }`;
 
 export const getProductGroupDetailPath = (group: ProductGroup) => {
   const representativeVariant =
@@ -301,12 +372,17 @@ export const getProductGroupDetailPath = (group: ProductGroup) => {
     group.variants[0];
   const representativeProduct = representativeVariant?.product;
   const id =
+    representativeProduct?.parentProductId ||
     representativeProduct?.id ||
     representativeVariant?.variantId ||
     group.groupId;
   const category = representativeProduct?.category || group.category;
 
-  return `/product/${getProductDetailType(category)}/${id}`;
+  const variantId =
+    representativeProduct?.variantId || representativeVariant?.variantId;
+  return `/product/${getProductDetailType(category)}/${id}${
+    variantId ? `?variant=${encodeURIComponent(variantId)}` : ""
+  }`;
 };
 
 export const getVariantsByFamilyAndColor = (

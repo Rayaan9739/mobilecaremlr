@@ -55,7 +55,7 @@ export default function Phones() {
                 className="group relative bg-accent/50 rounded-2xl overflow-hidden hover:shadow-elevated transition-all duration-300"
               >
                 {/* Discount Badge */}
-                {phone.discount && (
+                {Boolean(phone.discount) && (
                   <div className="absolute top-3 left-3 z-10 bg-green-500 text-white text-xs font-bold px-2 py-1 rounded-md">
                     {phone.discount}% OFF
                   </div>
@@ -81,7 +81,7 @@ export default function Phones() {
                     {phone.name}
                   </h3>
                   <div className="flex items-center gap-2 mt-1">
-                    {phone.discount &&
+                    {Boolean(phone.discount) &&
                       phone.originalPrice &&
                       phone.originalPrice > phone.price && (
                         <span className="text-muted-foreground text-xs line-through">

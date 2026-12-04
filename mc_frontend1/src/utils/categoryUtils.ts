@@ -3,6 +3,29 @@
 
 import { Product } from "@/contexts/ProductContext";
 
+export const normalizeCategoryValue = (value?: string) =>
+  value
+    ? value
+        .toString()
+        .trim()
+        .toLowerCase()
+        .replaceAll(/[\s-]+/g, "_")
+    : "";
+
+export const isPhoneCategory = (value?: string) => {
+  const category = normalizeCategoryValue(value);
+  return (
+    category === "mobile" ||
+    category === "phone" ||
+    category === "phones" ||
+    category.startsWith("mobile_phone") ||
+    category.startsWith("smartphone") ||
+    category.startsWith("smart_phone") ||
+    category.startsWith("used_phone") ||
+    category.startsWith("used_smartphone")
+  );
+};
+
 // Category keyword definitions
 export const CATEGORY_KEYWORDS = {
   audio: {

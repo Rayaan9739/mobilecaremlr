@@ -14,7 +14,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { isValidPhoneNumber, toNormalizedPhoneNumber } from "@/lib/phone";
 import { toast } from "sonner";
 import { fetchPublicResources, PublicResource } from "@/lib/publicResources";
-import { getProductDetailPath } from "@/utils/productVariants";
+import {
+  getCustomerProductListings,
+  getProductDetailPath,
+} from "@/utils/productVariants";
 
 type OfferProductEntry = {
   productId: string;
@@ -100,12 +103,15 @@ export default function OfferDetail() {
 
     const byId = new Map(products.map((p) => [String(p.id), p]));
     return offer.products
-      .map((op) => {
+      .flatMap((op) => {
         const p = byId.get(String(op.productId));
-        if (!p) return null;
-        return { product: p, offerPrice: op.offerPrice, text: op.text || "" };
-      })
-      .filter(Boolean) as { product: any; offerPrice: number; text: string }[];
+        if (!p) return [];
+        return getCustomerProductListings([p]).map((listing) => ({
+          product: listing,
+          offerPrice: op.offerPrice,
+          text: op.text || "",
+        }));
+      }) as { product: any; offerPrice: number; text: string }[];
   }, [offer, products]);
 
   const getOfferDetailNote = (product: any, offerPrice: number, text = "") => {
@@ -133,7 +139,13 @@ export default function OfferDetail() {
     addToCart(
       {
         id: product.id,
-        productId: product.id,
+        productId: product.parentProductId || product.id,
+        parentProductId: product.parentProductId,
+        variantId: product.variantId || product.id,
+        selectedStorageVariantId: product.storageVariantId,
+        selectedColorVariantId: product.colorVariantId,
+        selectedColor: product.colorName,
+        selectedStorage: product.storageOption,
         name: product.name,
         price: offerPrice,
         image: product.image,

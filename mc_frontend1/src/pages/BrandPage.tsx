@@ -23,7 +23,10 @@ import { FilterPanel } from "@/components/filtering/FilterPanel";
 import { extractFilterOptions, filterProducts } from "@/utils/filterUtils";
 import { ProductListHeader } from "@/components/ProductListHeader";
 import { findBrandBySlug, getBrandInitials } from "@/services/brandService";
-import { getProductDetailPath } from "@/utils/productVariants";
+import {
+  getCustomerProductListings,
+  getProductDetailPath,
+} from "@/utils/productVariants";
 
 // Brand aliases for matching
 const brandAliases = {
@@ -170,15 +173,15 @@ function BrandPage() {
   ]);
 
   const brandBaseProducts = useMemo(() => {
-    if (!normalizedBrandName) return products;
+    if (!normalizedBrandName) return getCustomerProductListings(products);
 
-    return products.filter((p) => {
+    return getCustomerProductListings(products.filter((p) => {
       const brandValue = getSafeProductBrand(p);
       return (
         aliases.some((alias) => brandValue === alias.toLowerCase()) ||
         brandValue.startsWith(normalizedBrandName)
       );
-    });
+    }));
   }, [aliases, normalizedBrandName, products]);
 
   // Extract options from BRAND-scoped products (no mixed products in this view)
@@ -227,11 +230,26 @@ function BrandPage() {
   }, [brandBaseProducts, filters, searchQuery]);
 
   // Show all generated variant products (do not group by family)
-  const flatProducts = useMemo(() => filteredProducts, [filteredProducts]);
+  const flatProducts = useMemo(
+    () => {
+      const listings = filteredProducts;
+      return searchQuery
+        ? searchProductsWithFallback(listings, searchQuery)
+        : listings;
+    },
+    [filteredProducts, searchQuery],
+  );
 
   const handleAddToCart = (product: Product) => {
     addToCart({
       id: product.id,
+      productId: product.parentProductId || product.id,
+      parentProductId: product.parentProductId,
+      variantId: product.variantId,
+      selectedStorageVariantId: product.storageVariantId,
+      selectedColorVariantId: product.colorVariantId,
+      selectedColor: product.colorName,
+      selectedStorage: product.storageOption,
       name: product.name,
       price: product.price,
       image: product.image,
@@ -385,12 +403,12 @@ function BrandPage() {
                   {/* Image Area */}
                   <div className="relative w-full bg-white overflow-hidden shrink-0" style={{ paddingBottom: "75%" }}>
                     <div className="absolute inset-0 flex items-center justify-center p-1.5 sm:p-5">
-                      {product.discount && product.originalPrice && product.originalPrice > getProductMinPrice(product) && (
+                      {Boolean(product.discount) && product.originalPrice && product.originalPrice > getProductMinPrice(product) && (
                         <div className="absolute top-1 right-1 z-10 bg-red-500 text-white text-[8px] sm:text-[10px] font-bold px-1 sm:px-2 py-0.5 rounded-sm sm:rounded-full">
                           -{Math.round(product.discount)}%
                         </div>
                       )}
-                      {product.rating && (
+                      {Boolean(product.rating) && (
                         <div className="absolute bottom-1 left-1 z-10 bg-white/95 backdrop-blur text-foreground text-[8px] sm:text-[10px] font-bold px-1 sm:px-2 py-0.5 rounded-sm sm:rounded-full flex items-center gap-0.5 shadow-sm border border-neutral-100">
                           <Star className="w-2 h-2 sm:w-2.5 sm:h-2.5 fill-amber-400 text-amber-400" />
                           {product.rating}
@@ -412,7 +430,7 @@ function BrandPage() {
                       <span className="text-xs sm:text-base font-bold sm:font-black text-primary">
                         ₹{getProductMinPrice(product).toLocaleString("en-IN")}
                       </span>
-                      {product.discount && product.originalPrice && product.originalPrice > getProductMinPrice(product) && (
+                      {Boolean(product.discount) && product.originalPrice && product.originalPrice > getProductMinPrice(product) && (
                         <span className="text-[9px] sm:text-xs text-muted-foreground line-through font-normal">
                           ₹{Math.round(product.originalPrice).toLocaleString("en-IN")}
                         </span>

@@ -13,6 +13,131 @@ const isAdminUser = (user) =>
       String(user.email || "").toLowerCase() === "admin@mobilecare.com",
   );
 
+const parseJsonValue = (value) => {
+  if (!value) return null;
+  if (typeof value === "object") return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+};
+
+const resolveVariantPricing = (product, item) => {
+  const variants = parseJsonValue(product.storageVariants);
+  if (!Array.isArray(variants) || variants.length === 0) {
+    const storage = String(item?.storage || "").trim();
+    const color = String(item?.color || "").trim();
+    if (
+      (storage && storage !== String(product.storageOption || "").trim()) ||
+      (color &&
+        color.toLowerCase() !==
+          String(product.colorName || "").trim().toLowerCase())
+    ) {
+      return { error: "The selected product variant is unavailable" };
+    }
+    return {
+      variantId: item?.variantId || product.id,
+      storageVariantId: item?.storageVariantId || null,
+      colorVariantId: item?.colorVariantId || null,
+      storage: storage || product.storageOption || null,
+      color: color || product.colorName || null,
+      image: product.images?.[0] || null,
+      price: Number(product.price),
+      stock: Number(product.stock),
+      storageVariants: null,
+    };
+  }
+
+  const storageId = String(item?.storageVariantId || "").trim();
+  const storageName = String(item?.storage || "").trim().toLowerCase();
+
+  const storage = variants.find(
+    (variant, index) => {
+      const id = String(variant?.id || `storage-${index}`);
+      const name = String(variant?.storage || variant?.storageOption || "")
+        .trim()
+        .toLowerCase();
+      return storageId ? id === storageId : name === storageName;
+    },
+  );
+  if (!storage) return { error: "The selected storage option is unavailable" };
+  const storageVariantId = String(
+    storage.id || `storage-${variants.indexOf(storage)}`,
+  );
+
+  const colors = Array.isArray(storage.colorVariants)
+    ? storage.colorVariants
+    : Array.isArray(storage.colors)
+      ? storage.colors
+      : [];
+  const colorName = String(item?.color || "").trim().toLowerCase();
+  const colorId = String(item?.colorVariantId || "").trim();
+  const requestedVariantId = String(item?.variantId || "").trim();
+  const colorIndex = colors.findIndex((entry, index) => {
+    const entryId = String(entry?.id || `color-${index}`);
+    const variantId =
+      entry?.variantId || `${storageVariantId}::${entryId}`;
+    if (colorId) return entryId === colorId;
+    if (requestedVariantId && requestedVariantId !== product.id) {
+      return String(variantId) === requestedVariantId;
+    }
+    return String(entry?.name || "").trim().toLowerCase() === colorName;
+  });
+  const color = colorIndex >= 0 ? colors[colorIndex] : null;
+  if (!color) {
+    return {
+      error: "The selected color is unavailable for this storage option",
+    };
+  }
+
+  const variantId =
+    color.variantId || `${storageVariantId}::${String(color.id || `color-${colorIndex}`)}`;
+  if (
+    requestedVariantId &&
+    requestedVariantId !== product.id &&
+    requestedVariantId !== variantId
+  ) {
+    return { error: "The selected product variant is unavailable" };
+  }
+
+  const price = Number(
+    storage.sellingPrice ??
+      storage.price ??
+      color.price ??
+      color.sellingPrice ??
+      product.price,
+  );
+  const colorStock =
+    color.stock !== undefined && color.stock !== null
+      ? Number(color.stock)
+      : null;
+  const storageStock =
+    storage.stock !== undefined && storage.stock !== null
+      ? Number(storage.stock)
+      : null;
+  const stock =
+    storage.inStock === false || color.inStock === false
+      ? 0
+      : Number.isFinite(colorStock)
+        ? colorStock
+        : Number.isFinite(storageStock)
+          ? storageStock
+          : Number(product.stock);
+
+  return {
+    price: Number.isFinite(price) && price > 0 ? price : product.price,
+    stock,
+    variantId,
+    storageVariantId,
+    colorVariantId: String(color.id || `color-${colorIndex}`),
+    storage: String(storage.storage || storage.storageOption || ""),
+    color: String(color.name || ""),
+    image: color.images?.[0] || color.image || product.images?.[0] || null,
+    storageVariants: variants,
+  };
+};
+
 // Create order (authenticated users only)
 router.post("/", auth, async (req, res) => {
   try {
@@ -95,59 +220,141 @@ router.post("/", auth, async (req, res) => {
       });
     }
 
-    // Validate products and calculate total
     let total = 0;
-    const orderItems = [];
     const requestedVariantMeta = [];
-
-    for (const item of items) {
-      const product = await prisma.product.findUnique({
-        where: { id: item.productId },
-      });
-
-      if (!product) {
-        return res
-          .status(400)
-          .json({ error: `Product ${item.productId} not found` });
-      }
-
-      if (product.stock < item.quantity) {
-        return res
-          .status(400)
-          .json({ error: `Insufficient stock for ${product.name}` });
-      }
-
-      const unitPrice =
-        typeof item.price === "number" && item.price > 0
-          ? item.price
-          : product.price;
-      const itemTotal = unitPrice * item.quantity;
-      total += itemTotal;
-
-      orderItems.push({
-        productId: product.id,
-        quantity: item.quantity,
-        price: unitPrice,
-      });
-      requestedVariantMeta.push({
-        productId: product.id,
-        name: product.name,
-        quantity: item.quantity,
-        color: item.color || "",
-        storage: item.storage || "",
-        variantId: item.variantId || item.productId || product.id,
-        price: unitPrice,
-        originalPrice: item.originalPrice || product.price,
-        offerId: item.offerId || null,
-        offerTitle: item.offerTitle || "",
-        offerPrice: item.offerPrice || unitPrice,
-        offerText: item.offerText || "",
-      });
-    }
-
-    // Create order with transaction
     const createdOrder = await prisma.$transaction(async (tx) => {
-      const newOrder = await tx.order.create({
+      const orderItems = [];
+      const lockedProducts = new Map();
+
+      for (const item of items) {
+        const productId = String(item.productId);
+        let product = lockedProducts.get(productId);
+        if (!product) {
+          const locked = await tx.$queryRaw`
+            SELECT id FROM products WHERE id = ${productId} FOR UPDATE
+          `;
+          if (!locked.length) {
+            throw Object.assign(new Error(`Product ${productId} not found`), {
+              status: 404,
+            });
+          }
+          product = await tx.product.findUnique({ where: { id: productId } });
+        }
+        if (!product) {
+          throw Object.assign(new Error(`Product ${productId} not found`), {
+            status: 404,
+          });
+        }
+
+        const variant = resolveVariantPricing(product, item);
+        if (variant.error) {
+          throw Object.assign(new Error(variant.error), { status: 400 });
+        }
+        if (!Number.isFinite(variant.stock) || variant.stock < item.quantity) {
+          throw Object.assign(
+            new Error(`Insufficient stock for ${product.name}`),
+            { status: 400 },
+          );
+        }
+
+        const unitPrice = variant.price;
+        total += unitPrice * item.quantity;
+        orderItems.push({
+          productId,
+          quantity: item.quantity,
+          price: unitPrice,
+          variantId: variant.variantId,
+          storageVariantId: variant.storageVariantId,
+          colorVariantId: variant.colorVariantId,
+          storage: variant.storage,
+          color: variant.color,
+          variantImage: variant.image,
+        });
+        requestedVariantMeta.push({
+          productId,
+          name: product.name,
+          quantity: item.quantity,
+          color: variant.color || "",
+          storage: variant.storage || "",
+          storageVariantId: variant.storageVariantId,
+          colorVariantId: variant.colorVariantId,
+          variantId: variant.variantId,
+          price: unitPrice,
+          originalPrice: item.originalPrice || product.price,
+          offerId: item.offerId || null,
+          offerTitle: item.offerTitle || "",
+          offerPrice: item.offerPrice || unitPrice,
+          offerText: item.offerText || "",
+        });
+
+        if (variant.storageVariants) {
+          const storageVariants = variant.storageVariants.map((storage, index) => {
+            if (
+              String(storage.id || `storage-${index}`) !==
+              variant.storageVariantId
+            ) return storage;
+            const colors = Array.isArray(storage.colorVariants)
+              ? storage.colorVariants
+              : Array.isArray(storage.colors)
+                ? storage.colors
+                : [];
+            return {
+              ...storage,
+              inStock: colors.some((color, colorIndex) =>
+                String(color.id || `color-${colorIndex}`) === variant.colorVariantId
+                  ? variant.stock - item.quantity > 0
+                  : Number(color.stock ?? storage.stock ?? 0) > 0,
+              ),
+              colorVariants: colors.map((color, colorIndex) =>
+                String(color.id || `color-${colorIndex}`) === variant.colorVariantId
+                  ? {
+                      ...color,
+                      stock: variant.stock - item.quantity,
+                      inStock: variant.stock - item.quantity > 0,
+                    }
+                  : color,
+              ),
+            };
+          });
+          product = {
+            ...product,
+            storageVariants,
+            stock: storageVariants.reduce(
+              (sum, storage) =>
+                sum +
+                (Array.isArray(storage.colorVariants)
+                  ? storage.colorVariants
+                  : Array.isArray(storage.colors)
+                    ? storage.colors
+                    : []
+                ).reduce(
+                  (storageSum, color) =>
+                    storageSum +
+                    Math.max(0, Number(color.stock ?? storage.stock ?? 0) || 0),
+                  0,
+                ),
+              0,
+            ),
+          };
+        } else {
+          product = { ...product, stock: Number(product.stock) - item.quantity };
+        }
+        lockedProducts.set(productId, product);
+      }
+
+      for (const product of lockedProducts.values()) {
+        await tx.product.update({
+          where: { id: product.id },
+          data: {
+            stock: product.stock,
+            ...(Array.isArray(product.storageVariants)
+              ? { storageVariants: product.storageVariants }
+              : {}),
+          },
+        });
+      }
+
+      return tx.order.create({
         data: {
           userId,
           total,
@@ -155,21 +362,21 @@ router.post("/", auth, async (req, res) => {
           addressText: resolvedAddressText,
           latitude,
           longitude,
-          items: {
-            create: orderItems,
-          },
+          items: { create: orderItems },
         },
       });
-      return newOrder;
     });
 
     // Create admin notification for new order (cart order)
     let notificationCreated = false;
     try {
-      const metaByProductId = new Map(requestedVariantMeta.map((item) => [String(item.productId), item]));
+      const metaByVariantId = new Map(
+        requestedVariantMeta.map((item) => [String(item.variantId), item]),
+      );
       const detailedItems = items.map((item) => {
-        const meta = metaByProductId.get(String(item.productId)) || {};
-        const unitPrice = Number(item.price || meta.price || 0);
+        const meta =
+          metaByVariantId.get(String(item.variantId || item.productId)) || {};
+        const unitPrice = Number(meta.price || item.price || 0);
         const lineTotal = Number(unitPrice) * Number(item.quantity || 0);
         return {
           name: String(meta.name || item.name || item.productId || "Product"),
@@ -177,6 +384,8 @@ router.post("/", auth, async (req, res) => {
           quantity: item.quantity,
           color: meta.color || "",
           storage: meta.storage || "",
+          storageVariantId: meta.storageVariantId || item.storageVariantId || "",
+          colorVariantId: meta.colorVariantId || item.colorVariantId || "",
           variantId: meta.variantId || String(item.productId),
           price: Number(unitPrice),
           originalPrice: Number(meta.originalPrice || unitPrice),
@@ -216,6 +425,8 @@ router.post("/", auth, async (req, res) => {
             quantity: item.quantity,
             color: item.color,
             storage: item.storage,
+            storageVariantId: item.storageVariantId,
+            colorVariantId: item.colorVariantId,
             variantId: item.variantId,
             price: item.price,
             originalPrice: item.originalPrice,
@@ -269,6 +480,9 @@ router.post("/", auth, async (req, res) => {
     });
   } catch (error) {
     console.error("Create order error:", error);
+    if (error.status) {
+      return res.status(error.status).json({ error: error.message });
+    }
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -277,6 +491,12 @@ const orderItemSelect = {
   id: true,
   quantity: true,
   price: true,
+  variantId: true,
+  storageVariantId: true,
+  colorVariantId: true,
+  storage: true,
+  color: true,
+  variantImage: true,
   product: {
     select: {
       id: true,

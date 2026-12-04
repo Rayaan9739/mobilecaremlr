@@ -11,9 +11,11 @@ import { extractFilterOptions, filterProducts } from "@/utils/filterUtils";
 import { ProductListHeader } from "@/components/ProductListHeader";
 import { resolveProductImage, getProductFallbackImage } from "@/utils/productImage";
 import {
+  getCustomerProductListings,
   getProductGroupDetailPath,
   groupProductsByName,
 } from "@/utils/productVariants";
+import { searchProductsWithFallback } from "@/utils/productSearch";
 
 
 export default function CategoryPage() {
@@ -108,13 +110,13 @@ export default function CategoryPage() {
     const enforcedCategoryValue =
       activeContext?.type === "category" ? activeContext.value : undefined;
 
-    const categoryBaseProducts = enforcedCategoryValue
+    const categoryBaseProducts = getCustomerProductListings(enforcedCategoryValue
       ? products.filter(
           (p) =>
             normalizeCategoryValue(p.category) ===
             normalizeCategoryValue(enforcedCategoryValue),
         )
-      : products;
+      : products);
 
     // Ignore any manual category selection while on /category/:categoryName
     const { category, ...filtersWithoutCategory } = filters;
@@ -153,22 +155,23 @@ export default function CategoryPage() {
     return result;
   }, [activeContext, filters, products, searchQuery]);
 
-  const groupedProducts = useMemo(
-    () => groupProductsByName(filteredProducts),
-    [filteredProducts],
-  );
+  const groupedProducts = useMemo(() => {
+    let listings = getCustomerProductListings(filteredProducts);
+    if (searchQuery) listings = searchProductsWithFallback(listings, searchQuery);
+    return groupProductsByName(listings);
+  }, [filteredProducts, searchQuery]);
 
   const filterOptions = useMemo(() => {
     const enforcedCategoryValue =
       activeContext?.type === "category" ? activeContext.value : undefined;
 
-    const categoryBaseProducts = enforcedCategoryValue
+    const categoryBaseProducts = getCustomerProductListings(enforcedCategoryValue
       ? products.filter(
           (p) =>
             normalizeCategoryValue(p.category) ===
             normalizeCategoryValue(enforcedCategoryValue),
         )
-      : products;
+      : products);
 
     return extractFilterOptions(categoryBaseProducts);
   }, [activeContext, products]);
@@ -234,12 +237,12 @@ export default function CategoryPage() {
                 >
                   {/* Image */}
                   <div className="relative aspect-square bg-secondary/20 overflow-hidden w-full shrink-0">
-                    {product.discount && product.originalPrice && product.originalPrice > product.minPrice && (
+                    {Boolean(product.discount) && product.originalPrice && product.originalPrice > product.minPrice && (
                       <div className="absolute top-1 right-1 z-10 bg-red-500 text-white text-[8px] sm:text-[10px] font-bold px-1 sm:px-2 py-0.5 rounded-sm sm:rounded-full">
                         -{Math.round(product.discount)}%
                       </div>
                     )}
-                    {product.rating && (
+                    {Boolean(product.rating) && (
                       <div className="absolute bottom-1 left-1 z-10 bg-white/95 backdrop-blur text-foreground text-[8px] sm:text-[10px] font-bold px-1 sm:px-2 py-0.5 rounded-sm sm:rounded-full flex items-center gap-0.5 shadow-sm border border-neutral-100">
                         <Star className="w-2 h-2 sm:w-2.5 sm:h-2.5 fill-amber-400 text-amber-400" />
                         {product.rating}
@@ -264,7 +267,7 @@ export default function CategoryPage() {
                       <span className="text-xs sm:text-sm md:text-base font-bold sm:font-black text-primary">
                         ₹{product.minPrice.toLocaleString("en-IN")}
                       </span>
-                      {product.discount && product.originalPrice && product.originalPrice > product.minPrice && (
+                      {Boolean(product.discount) && product.originalPrice && product.originalPrice > product.minPrice && (
                         <span className="text-[9px] sm:text-xs text-muted-foreground line-through font-normal">
                           ₹{Math.round(product.originalPrice).toLocaleString("en-IN")}
                         </span>

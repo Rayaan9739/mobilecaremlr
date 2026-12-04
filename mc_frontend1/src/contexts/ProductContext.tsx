@@ -26,21 +26,30 @@ export interface ProductHighlight {
 
 export interface ProductColorVariant {
   id?: string;
+  variantId?: string;
   name: string; // "Silver", "Black", "Blue"
   hex?: string; // "#C0C0C0"
+  image?: string;
   dotImage?: string; // Color dot image URL
   images: string[]; // Color-specific product images
-  price: number;
+  price?: number;
   originalPrice?: number;
   discount?: number;
-  stock: number;
+  stock?: number;
   inStock?: boolean;
 }
 
 export interface ProductStorageVariant {
   id?: string;
   storage: string; // "256GB", "512GB", "1TB"
+  price?: number;
+  sellingPrice?: number;
+  originalPrice?: number;
+  discount?: number;
+  stock?: number;
+  inStock?: boolean;
   colorVariants: ProductColorVariant[];
+  colors?: ProductColorVariant[];
 }
 
 export interface ProductFlags {
@@ -53,6 +62,10 @@ export interface ProductFlags {
 
 export interface Product {
   id: string;
+  parentProductId?: string;
+  variantId?: string;
+  storageVariantId?: string;
+  colorVariantId?: string;
   familyId?: string;
   name: string;
   brand: string;
@@ -81,6 +94,9 @@ export interface Product {
   baseProductId?: string;
   specs?: Record<string, unknown>;
   totalSales?: number;
+  salesCount?: number;
+  bookingsCount?: number;
+  bookingCount?: number;
   createdAt?: string;
   updatedAt?: string;
   
@@ -273,7 +289,9 @@ export function ProductProvider({ children }: { children: ReactNode }) {
       
       const updateData: Record<string, unknown> = {};
       Object.entries(data).forEach(([key, value]) => {
-        if (value !== undefined && value !== null) {
+        // Keep explicit nulls so optional fields (for example originalPrice)
+        // can be cleared when editing a product or variant.
+        if (value !== undefined) {
           updateData[key] = value;
         }
       });

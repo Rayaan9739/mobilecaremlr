@@ -8,7 +8,11 @@ import { useCart } from "@/contexts/CartContext";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "@/lib/api";
 import { resolveProductImage, getProductFallbackImage } from "@/utils/productImage";
-import { getProductDetailPath } from "@/utils/productVariants";
+import {
+  getCustomerProductListings,
+  getProductDetailPath,
+} from "@/utils/productVariants";
+import type { Product as CatalogProduct } from "@/contexts/ProductContext";
 
 interface Product {
   id: string;
@@ -22,6 +26,10 @@ interface Product {
   salesCount?: number;
   bookingsCount?: number;
   bookingCount?: number;
+  parentProductId?: string;
+  variantId?: string;
+  storageVariantId?: string;
+  colorVariantId?: string;
 }
 
 export default function BestSellers() {
@@ -37,19 +45,19 @@ export default function BestSellers() {
       try {
         const sortParam = sortByBooking ? "&sortBy=bookingCount" : "&sortBy=salesCount";
         const response = (await api(
-          `/products?category=mobile${sortParam}`,
-        )) as { products: Product[] };
+          `/products?category=MOBILE${sortParam}`,
+        )) as { products: CatalogProduct[] };
 
-        const sortedProducts = (response.products || []).sort(
-          (a: Product, b: Product) => {
+        const sortedProducts = (getCustomerProductListings(
+          response.products || [],
+        ) as Product[]).sort((a, b) => {
             if (sortByBooking) {
               return (b.bookingCount || 0) - (a.bookingCount || 0);
             }
             const aSales = (a.salesCount || 0) + (a.bookingsCount || 0);
             const bSales = (b.salesCount || 0) + (b.bookingsCount || 0);
             return bSales - aSales;
-          },
-        );
+          });
 
         setProducts(sortedProducts);
       } catch (error) {
@@ -66,6 +74,13 @@ export default function BestSellers() {
   const handleAddToCart = (product: Product) => {
     addToCart({
       id: product.id,
+      productId: product.parentProductId || product.id,
+      parentProductId: product.parentProductId,
+      variantId: product.variantId,
+      selectedStorageVariantId: product.storageVariantId,
+      selectedColorVariantId: product.colorVariantId,
+      selectedColor: (product as Product & { colorName?: string }).colorName,
+      selectedStorage: (product as Product & { storageOption?: string }).storageOption,
       name: product.name,
       price: product.price,
       image: product.image,
@@ -171,12 +186,12 @@ export default function BestSellers() {
                 >
                   {/* Image */}
                   <div className="relative aspect-square bg-secondary/20 overflow-hidden w-full shrink-0">
-                    {product.discount && product.originalPrice && product.originalPrice > product.price && (
+                    {Boolean(product.discount) && product.originalPrice && product.originalPrice > product.price && (
                       <div className="absolute top-1 right-1 z-10 bg-red-500 text-white text-[8px] sm:text-[10px] font-bold px-1 sm:px-2 py-0.5 rounded-sm sm:rounded-full">
                         -{Math.round(product.discount)}%
                       </div>
                     )}
-                    {product.rating && (
+                    {Boolean(product.rating) && (
                       <div className="absolute bottom-1 left-1 sm:top-2 sm:left-2 z-10 bg-white/95 backdrop-blur text-foreground text-[8px] sm:text-[10px] font-bold px-1 sm:px-2 py-0.5 rounded-sm sm:rounded-full flex items-center gap-0.5 shadow-soft border border-neutral-100">
                         <Star className="w-2 h-2 sm:w-2.5 sm:h-2.5 fill-amber-400 text-amber-400" />
                         {product.rating}
@@ -208,7 +223,7 @@ export default function BestSellers() {
                         <span className="text-xs sm:text-sm md:text-base font-bold sm:font-black text-primary">
                           ₹{product.price.toLocaleString("en-IN")}
                         </span>
-                        {product.discount && product.originalPrice && product.originalPrice > product.price && (
+                        {Boolean(product.discount) && product.originalPrice && product.originalPrice > product.price && (
                           <span className="text-[9px] sm:text-xs text-muted-foreground line-through font-normal">
                             ₹{Math.round(product.originalPrice).toLocaleString("en-IN")}
                           </span>

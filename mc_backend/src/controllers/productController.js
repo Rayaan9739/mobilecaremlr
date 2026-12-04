@@ -57,6 +57,55 @@ const normalizeColors = (value, fallback = []) => {
   return Array.isArray(fallback) ? fallback : [];
 };
 
+const validateStorageVariants = (variants) => {
+  const seenStorages = new Set();
+
+  for (const storage of variants) {
+    const storageName = String(
+      storage?.storage || storage?.storageOption || storage?.name || "",
+    ).trim();
+    if (!storageName) return "Every storage variant needs a name";
+
+    const storageKey = storageName.toLocaleLowerCase();
+    if (seenStorages.has(storageKey)) {
+      return `Storage "${storageName}" is duplicated`;
+    }
+    seenStorages.add(storageKey);
+
+    const sellingPrice = Number(storage?.sellingPrice ?? storage?.price);
+    const originalPrice = Number(storage?.originalPrice);
+    if (!Number.isFinite(sellingPrice) || sellingPrice <= 0) {
+      return `${storageName} needs a valid selling price`;
+    }
+    if (!Number.isFinite(originalPrice) || originalPrice <= 0) {
+      return `${storageName} needs a valid original price`;
+    }
+
+    const colors = Array.isArray(storage?.colorVariants)
+      ? storage.colorVariants
+      : Array.isArray(storage?.colors)
+        ? storage.colors
+        : [];
+    if (colors.length === 0) {
+      return `${storageName} needs at least one color variant`;
+    }
+
+    const seenColors = new Set();
+    for (const color of colors) {
+      const colorName = String(color?.name || "").trim();
+      if (!colorName) return `Every color in ${storageName} needs a name`;
+
+      const colorKey = colorName.toLocaleLowerCase();
+      if (seenColors.has(colorKey)) {
+        return `Color "${colorName}" is duplicated in ${storageName}`;
+      }
+      seenColors.add(colorKey);
+    }
+  }
+
+  return null;
+};
+
 const getProductColors = (product) => {
   const colors = normalizeColors(product.colors);
   if (colors.length > 0) return colors;
@@ -253,6 +302,24 @@ async function createProductWithPg(data) {
       }
     }
 
+    if (hasColumn(columnInfo, "storageVariants")) {
+      // Support both jsonb and jsonb[] schemas
+      if (isJsonbArrayColumn(columnInfo, "storageVariants")) {
+        const jsonArray = Array.isArray(data.storageVariants)
+          ? data.storageVariants.map((v) => JSON.stringify(v))
+          : [];
+        add("storageVariants", jsonArray, "::jsonb[]");
+      } else if (isJsonbColumn(columnInfo, "storageVariants")) {
+        add(
+          "storageVariants",
+          JSON.stringify(data.storageVariants ?? []),
+          "::jsonb",
+        );
+      } else {
+        add("storageVariants", data.storageVariants);
+      }
+    }
+
     add("familyId", data.familyId);
     add("baseProductId", data.baseProductId);
     add("colorName", data.colorName);
@@ -355,6 +422,21 @@ async function updateProductWithPg(id, data) {
           );
         } else if (isJsonbColumn(columnInfo, key)) {
           add(key, JSON.stringify(value), "::jsonb");
+        } else {
+          add(key, value);
+        }
+        return;
+      }
+
+      if (key === "storageVariants") {
+        if (isJsonbArrayColumn(columnInfo, key)) {
+          add(
+            key,
+            Array.isArray(value) ? value.map((item) => JSON.stringify(item)) : [],
+            "::jsonb[]",
+          );
+        } else if (isJsonbColumn(columnInfo, key)) {
+          add(key, JSON.stringify(value ?? []), "::jsonb");
         } else {
           add(key, value);
         }
@@ -577,6 +659,73 @@ const getProduct = async (req, res) => {
   }
 };
 
+const getProductVariant = async (req, res) => {
+  const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: false,
+  });
+
+  try {
+    const client = await pool.connect();
+    try {
+      const result = await client.query(
+        "SELECT * FROM products WHERE id = $1",
+        [req.params.id],
+      );
+      if (result.rows.length === 0) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+
+      const product = normalizeProductResponse(result.rows[0]);
+      const requestedVariantId = String(req.params.variantId || "");
+      let selectedVariant = null;
+
+      for (const [storageIndex, storage] of product.storageVariants.entries()) {
+        const storageId = String(storage.id || `storage-${storageIndex}`);
+        const colors = Array.isArray(storage.colorVariants)
+          ? storage.colorVariants
+          : Array.isArray(storage.colors)
+            ? storage.colors
+            : [];
+        for (const [colorIndex, color] of colors.entries()) {
+          const colorId = String(color.id || `color-${colorIndex}`);
+          const variantId =
+            color.variantId || `${storageId}::${colorId}`;
+          if (String(variantId) === requestedVariantId) {
+            selectedVariant = {
+              variantId,
+              storageVariantId: storageId,
+              colorVariantId: colorId,
+            };
+            break;
+          }
+        }
+        if (selectedVariant) break;
+      }
+
+      if (!selectedVariant) {
+        return res.status(404).json({ error: "Product variant not found" });
+      }
+
+      res.json({
+        product: {
+          ...product,
+          selectedVariant,
+          isWeeklyTrending: product.isWeeklyTrending ?? false,
+          image: product.images?.[0] || "",
+        },
+      });
+    } finally {
+      client.release();
+    }
+  } catch (error) {
+    console.error("getProductVariant error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  } finally {
+    await pool.end();
+  }
+};
+
 const getFamilyProducts = async (req, res) => {
   try {
     const { familyId } = req.params;
@@ -597,10 +746,10 @@ const getFamilyProducts = async (req, res) => {
         `
           SELECT
             id,
-            COALESCE(colorName, '') AS color,
-            COALESCE(storageOption, '') AS storage
+            COALESCE("colorName", '') AS color,
+            COALESCE("storageOption", '') AS storage
           FROM products
-          WHERE familyId = $1
+          WHERE "familyId" = $1
           ORDER BY color, storage, name
         `,
         [familyId],
@@ -732,6 +881,11 @@ const createProduct = async (req, res) => {
       storageOption: body.storageOption || null,
     }
 
+    const storageError = validateStorageVariants(data.storageVariants);
+    if (storageError) {
+      return res.status(400).json({ error: storageError });
+    }
+
     const product = await createProductWithPg(data)
 
     return res.status(201).json(product)
@@ -772,6 +926,11 @@ const updateProduct = async (req, res) => {
       isNewArrival,
       isWeeklyTrending,
       images,
+      familyId,
+      baseProductId,
+      colorName,
+      colorHex,
+      storageOption,
     } = req.body;
 
     const existingProduct = await prisma.product.findUnique({
@@ -894,7 +1053,14 @@ const updateProduct = async (req, res) => {
     if (specs !== undefined) {
       updateData.specs = parseJSON(specs);
     }
-    if (storageVariants !== undefined) updateData.storageVariants = normalizeColors(storageVariants);
+    if (storageVariants !== undefined) {
+      const normalizedStorageVariants = normalizeColors(storageVariants);
+      const storageError = validateStorageVariants(normalizedStorageVariants);
+      if (storageError) {
+        return res.status(400).json({ error: storageError });
+      }
+      updateData.storageVariants = normalizedStorageVariants;
+    }
     if (highlights !== undefined) {
       // Normalize highlights to always be an object for Prisma Json type
       if (Array.isArray(highlights)) {
@@ -916,6 +1082,13 @@ const updateProduct = async (req, res) => {
     if (colors !== undefined) updateData.colors = normalizeColors(colors);
     if (colorVariants !== undefined) updateData.colorVariants = normalizeColors(colorVariants);
     if (images !== undefined) updateData.images = images;
+    if (familyId !== undefined) updateData.familyId = familyId || null;
+    if (baseProductId !== undefined)
+      updateData.baseProductId = baseProductId || null;
+    if (colorName !== undefined) updateData.colorName = colorName || null;
+    if (colorHex !== undefined) updateData.colorHex = colorHex || null;
+    if (storageOption !== undefined)
+      updateData.storageOption = storageOption || null;
     if (isBestSeller !== undefined)
       updateData.isBestSeller = parseBoolean(isBestSeller);
     if (isFeatured !== undefined)
@@ -970,6 +1143,7 @@ const deleteProduct = async (req, res) => {
 module.exports = {
   getProducts,
   getProduct,
+  getProductVariant,
   getFamilyProducts,
   getCategories,
   createProduct,
